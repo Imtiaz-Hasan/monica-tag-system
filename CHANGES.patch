@@ -1,8 +1,8 @@
 diff --git a/README.md b/README.md
-index bb99b90..91b7729 100644
+index bb99b90..d293d3d 100644
 --- a/README.md
 +++ b/README.md
-@@ -1,312 +1,225 @@
+@@ -1,312 +1,231 @@
 -<p align="center">
 -
 -![Monica's Logo](https://user-images.githubusercontent.com/61099/37693034-5783b3d6-2c93-11e8-80ea-bd78438dcd51.png)
@@ -25,16 +25,9 @@ index bb99b90..91b7729 100644
 +tag list, and feature tests.
  
 -</div>
-+All changes are layered **on top of the original Monica** at tag **`v3.7.0`**.
-+See the exact diff with:
-+
-+```bash
-+git diff v3.7.0..envobyte-assignment        # or see CHANGES.patch in the repo root
-+```
- 
+-
 -Monica is a great open source personal relationship management system.
-+> The original Monica README is preserved in git history at tag `v3.7.0`.
- 
+-
 -- [Introduction](#introduction)
 -  - [Purpose](#purpose)
 -  - [Features](#features)
@@ -59,35 +52,11 @@ index bb99b90..91b7729 100644
 -- [Team](#team)
 -- [Thank you, open source](#thank-you-open-source)
 -- [License](#license)
-+---
- 
+-
 -## Introduction
-+## Why v3.7.0?
-+
-+`monicahq/monica`'s `main` / `4.x` branches are a ground‑up rewrite (domain‑driven
-+design, the feature is called **Labels**, and there is no full public REST API).
-+The assignment's vocabulary - a `tags` table, a `contact_tag`/`taggables` pivot,
-+`/api/tags` REST endpoints, and a *"consistent JSON envelope"* - matches the
-+**classic Monica**, whose last release is **v3.7.0** (Laravel 8, PHP 8.0/8.1,
-+Passport, Predis). That is the version this work builds on.
- 
+-
 -Monica is an open-source web application to organize and record your interactions with your loved ones. We call it a PRM, or Personal Relationship Management. Think of it as a [CRM](https://en.wikipedia.org/wiki/Customer_relationship_management) (a popular tool used by sales teams in the corporate world) for your friends or family. This is what it currently looks like:
-+## What Monica already had (and what I changed)
-+
-+Classic Monica already ships a tag API (`ApiTagController`, `ApiContactTagController`,
-+`CreateTag/UpdateTag/DestroyTag/AssociateTag/DetachTag` services, `TagResource`),
-+a `tags` table and a **non‑polymorphic** `contact_tag` pivot, plus a
-+`Contact::scopeTags()` filter. So this is an **extension**, not a greenfield build.
-+The gaps the assignment asks for - polymorphic pivot, usage counts, category/color,
-+RESTful attach/detach by id, delete‑with‑reassign, single‑SQL AND filtering, and
-+Redis caching with invalidation - are what I added.
-+
-+---
-+
-+## 1. Database & model changes
-+
-+Three new migrations (`database/migrations/2026_06_05_0000{01,02,03}_*`):
- 
+-
 -<p align="center">
 -
 -![Screenshot of the application](docs/images/main-app.png)
@@ -351,6 +320,42 @@ index bb99b90..91b7729 100644
 -Copyright © 2016–2022
 -
 -Licensed under [the AGPL License](/LICENSE.md).
++All changes are layered **on top of the original Monica** at tag **`v3.7.0`**.
++See the exact diff with:
++
++```bash
++git diff v3.7.0..envobyte-assignment        # or see CHANGES.patch in the repo root
++```
++
++> The original Monica README is preserved in git history at tag `v3.7.0`.
++
++---
++
++## Why v3.7.0?
++
++`monicahq/monica`'s `main` / `4.x` branches are a ground‑up rewrite (domain‑driven
++design, the feature is called **Labels**, and there is no full public REST API).
++The assignment's vocabulary - a `tags` table, a `contact_tag`/`taggables` pivot,
++`/api/tags` REST endpoints, and a *"consistent JSON envelope"* - matches the
++**classic Monica**, whose last release is **v3.7.0** (Laravel 8, PHP 8.0/8.1,
++Passport, Predis). That is the version this work builds on.
++
++## What Monica already had (and what I changed)
++
++Classic Monica already ships a tag API (`ApiTagController`, `ApiContactTagController`,
++`CreateTag/UpdateTag/DestroyTag/AssociateTag/DetachTag` services, `TagResource`),
++a `tags` table and a **non‑polymorphic** `contact_tag` pivot, plus a
++`Contact::scopeTags()` filter. So this is an **extension**, not a greenfield build.
++The gaps the assignment asks for - polymorphic pivot, usage counts, category/color,
++RESTful attach/detach by id, delete‑with‑reassign, single‑SQL AND filtering, and
++Redis caching with invalidation - are what I added.
++
++---
++
++## 1. Database & model changes
++
++Three new migrations (`database/migrations/2026_06_05_0000{01,02,03}_*`):
++
 +| Migration | What it does |
 +|---|---|
 +| `create_taggables_table` | New **polymorphic** pivot `taggables` (`id`, `tag_id`, `taggable_id`, `taggable_type`, `account_id`, timestamps). |
@@ -418,6 +423,12 @@ index bb99b90..91b7729 100644
 +ordering correct. It is wired into `ApiContactController@index` for both the plain
 +list and the `?query=` search path, so `?tags[]=…` combines with the existing
 +`limit`, `page`, `sort` and `query` parameters.
++
++The documented example `?tags[]=1&tags[]=2&sort=name` is supported: Monica's API
++otherwise only whitelists timestamp sorts, so `name`/`-name` is added as an
++accepted sort criteria **scoped to `ApiContactController`** (mapped to
++`last_name`, then `first_name`), leaving every other resource's sort whitelist
++untouched.
 +
 +## 4. Caching (Redis, 10‑minute TTL)
 +

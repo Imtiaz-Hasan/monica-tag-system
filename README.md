@@ -109,6 +109,12 @@ ordering correct. It is wired into `ApiContactController@index` for both the pla
 list and the `?query=` search path, so `?tags[]=…` combines with the existing
 `limit`, `page`, `sort` and `query` parameters.
 
+The documented example `?tags[]=1&tags[]=2&sort=name` is supported: Monica's API
+otherwise only whitelists timestamp sorts, so `name`/`-name` is added as an
+accepted sort criteria **scoped to `ApiContactController`** (mapped to
+`last_name`, then `first_name`), leaving every other resource's sort whitelist
+untouched.
+
 ## 4. Caching (Redis, 10‑minute TTL)
 
 [`app/Services/Tag/TagListCache.php`](app/Services/Tag/TagListCache.php) wraps the
