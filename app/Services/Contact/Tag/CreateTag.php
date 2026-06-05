@@ -6,6 +6,7 @@ use App\Models\Contact\Tag;
 use Illuminate\Support\Str;
 use App\Helpers\LocaleHelper;
 use App\Services\BaseService;
+use App\Services\Tag\TagListCache;
 
 class CreateTag extends BaseService
 {
@@ -19,6 +20,8 @@ class CreateTag extends BaseService
         return [
             'account_id' => 'required|integer|exists:accounts,id',
             'name' => 'required|string',
+            'category' => 'nullable|string|max:255',
+            'color' => ['nullable', 'string', 'regex:/^#?[0-9a-fA-F]{6}$/'],
         ];
     }
 
@@ -36,12 +39,33 @@ class CreateTag extends BaseService
             'account_id' => $data['account_id'],
             'name' => $data['name'],
             'name_slug' => Str::slug($data['name'], '-', LocaleHelper::getLang()),
+            'tag_category' => $this->nullOrValue($data, 'category'),
+            'color' => $this->normalizeColor($this->nullOrValue($data, 'color')),
         ];
 
         if (empty($array['name_slug'])) {
             $array['name_slug'] = htmlentities($data['name']);
         }
 
-        return Tag::create($array);
+        $tag = Tag::create($array);
+
+        app(TagListCache::class)->forget($data['account_id']);
+
+        return $tag;
+    }
+
+    /**
+     * Normalize a hex color so it always starts with a '#'.
+     *
+     * @param  string|null  $color
+     * @return string|null
+     */
+    private function normalizeColor($color)
+    {
+        if (empty($color)) {
+            return null;
+        }
+
+        return Str::startsWith($color, '#') ? $color : '#'.$color;
     }
 }

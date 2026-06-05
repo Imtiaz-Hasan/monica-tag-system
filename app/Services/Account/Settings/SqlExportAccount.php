@@ -423,15 +423,16 @@ SET FOREIGN_KEY_CHECKS=0;
     }
 
     /**
-     * Export the Contact Tag table.
+     * Export the Taggables table (polymorphic tag <-> entity pivot).
      *
      * @param  array  $data
      */
     private function exportContactTag(array $data)
     {
         $columns = [
-            'contact_id',
             'tag_id',
+            'taggable_id',
+            'taggable_type',
             'account_id',
             'created_at',
             'updated_at',
@@ -439,7 +440,7 @@ SET FOREIGN_KEY_CHECKS=0;
 
         $foreignKey = 'account_id';
 
-        $this->buildInsertSQLQuery('contact_tag', $foreignKey, $columns, $data);
+        $this->buildInsertSQLQuery('taggables', $foreignKey, $columns, $data);
     }
 
     /**

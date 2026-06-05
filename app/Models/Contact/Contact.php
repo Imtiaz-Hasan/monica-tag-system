@@ -288,11 +288,14 @@ class Contact extends Model
     /**
      * Get the tags records associated with the contact.
      *
-     * @return BelongsToMany
+     * Contacts are linked to tags through the polymorphic `taggables` pivot
+     * table so the same tags can be attached to other entities later on.
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\MorphToMany
      */
     public function tags()
     {
-        return $this->belongsToMany(Tag::class)->withPivot('account_id')->withTimestamps();
+        return $this->morphToMany(Tag::class, 'taggable')->withPivot('account_id')->withTimestamps();
     }
 
     /**
@@ -1441,12 +1444,48 @@ class Contact extends Model
             // gets users who have all the tags
             foreach ($tags as $tag) {
                 $query = $query->whereHas('tags', function (Builder $query) use ($tag) {
-                    $query->where('id', $tag->id);
+                    $query->where('tags.id', $tag->id);
                 });
             }
         }
 
         return $query;
+    }
+
+    /**
+     * Filter contacts that are tagged with ALL of the given tag ids (AND logic).
+     *
+     * The filter is expressed as a single SQL statement (no application-side
+     * looping over the tags): a sub-query on the polymorphic `taggables` table
+     * keeps the entities whose number of distinct matching tags equals the
+     * number of requested tags, and the outer query keeps only those contacts.
+     * It composes cleanly with ordering and pagination because no GROUP BY is
+     * applied to the outer query.
+     *
+     * @param  Builder  $query
+     * @param  array  $tagIds
+     * @return Builder
+     */
+    public function scopeTaggedWithAll($query, array $tagIds)
+    {
+        $tagIds = array_values(array_unique(array_filter($tagIds, function ($id) {
+            return is_numeric($id);
+        })));
+
+        if (empty($tagIds)) {
+            return $query;
+        }
+
+        $morphType = $this->getMorphClass();
+
+        return $query->whereIn('contacts.id', function ($sub) use ($tagIds, $morphType) {
+            $sub->from('taggables')
+                ->select('taggable_id')
+                ->where('taggable_type', $morphType)
+                ->whereIn('tag_id', $tagIds)
+                ->groupBy('taggable_id')
+                ->havingRaw('COUNT(DISTINCT tag_id) = ?', [count($tagIds)]);
+        });
     }
 
     /**

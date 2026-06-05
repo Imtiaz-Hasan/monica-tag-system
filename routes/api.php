@@ -42,6 +42,10 @@ Route::group(['middleware' => ['auth:api']], function () {
         Route::post('/contacts/{contact}/unsetTags', 'ApiContactTagController@unsetTags');
         Route::post('/contacts/{contact}/unsetTag', 'ApiContactTagController@unsetTag');
 
+        // RESTful tag attach/detach by tag id (array of ids on attach)
+        Route::post('/contacts/{contact}/tags', 'ApiContactTagController@attach');
+        Route::delete('/contacts/{contact}/tags/{tagId}', 'ApiContactTagController@detach');
+
         // Places
         Route::apiResource('places', 'Account\\ApiPlaceController');
 

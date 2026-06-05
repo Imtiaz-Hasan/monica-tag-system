@@ -5,6 +5,7 @@ namespace App\Services\Contact\Tag;
 use App\Models\Contact\Tag;
 use App\Services\BaseService;
 use App\Models\Contact\Contact;
+use App\Services\Tag\TagListCache;
 
 class AssociateTag extends BaseService
 {
@@ -42,6 +43,8 @@ class AssociateTag extends BaseService
 
         // associate the tag to the contact
         $this->associateToContact($tag, $contact);
+
+        app(TagListCache::class)->forget($data['account_id']);
 
         return $tag;
     }

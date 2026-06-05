@@ -1,0 +1,2129 @@
+diff --git a/README.md b/README.md
+index bb99b90..43bbbbb 100644
+--- a/README.md
++++ b/README.md
+@@ -1,312 +1,225 @@
+-<p align="center">
+-
+-![Monica's Logo](https://user-images.githubusercontent.com/61099/37693034-5783b3d6-2c93-11e8-80ea-bd78438dcd51.png)
+-
+-<p>
+-<h1 align="center">Personal Relationship Manager</h1>
+-
+-<div align="center">
+-
+-[![Build Status](https://img.shields.io/github/workflow/status/monicahq/monica/Build?style=flat-square&label=Build%20Status)](https://github.com/monicahq/monica/actions)
+-[![Docker pulls](https://img.shields.io/docker/pulls/library/monica)](https://hub.docker.com/_/monica/)
+-![Lines of code](https://img.shields.io/tokei/lines/github/monicahq/monica)
+-[![Code coverage](https://img.shields.io/sonar/coverage/monica?server=https%3A%2F%2Fsonarcloud.io&style=flat-square&label=Coverage%20Status)](https://sonarcloud.io/project/activity?custom_metrics=coverage&amp;graph=custom&amp;id=monica)
+-[![License](https://img.shields.io/github/license/monicahq/monica)](https://github.com/monicahq/monica/blob/main/LICENSE.md)
++# Monica — Tag System with Filtering & Analytics
+ 
++Envobyte backend assignment. This branch (`envobyte-assignment`) extends Monica's
++tag feature end‑to‑end: a polymorphic pivot, richer tag metadata, a full
++management API, multi‑tag **AND** filtering of contacts, Redis caching of the
++tag list, and feature tests.
+ 
+-</div>
++All changes are layered **on top of the original Monica** at tag **`v3.7.0`**.
++See the exact diff with:
++
++```bash
++git diff v3.7.0..envobyte-assignment        # or see CHANGES.patch in the repo root
++```
+ 
+-Monica is a great open source personal relationship management system.
++> The original Monica README is preserved in git history at tag `v3.7.0`.
+ 
+-- [Introduction](#introduction)
+-  - [Purpose](#purpose)
+-  - [Features](#features)
+-  - [Who is it for?](#who-is-it-for)
+-  - [What Monica isn’t](#what-monica-isnt)
+-  - [Where does this tool come from?](#where-does-this-tool-come-from)
+-- [Get started](#get-started)
+-  - [Requirements](#requirements)
+-  - [Update your instance](#update-your-instance)
+-- [Contribute](#contribute)
+-  - [Contribute as a community](#contribute-as-a-community)
+-  - [Contribute as a developer](#contribute-as-a-developer)
+-- [Principles, vision, goals and strategy](#principles-vision-goals-and-strategy)
+-  - [Principles](#principles)
+-  - [Vision](#vision)
+-  - [Goals](#goals)
+-  - [Strategy](#strategy)
+-  - [Monetization](#monetization)
+-  - [Why Open Source?](#why-open-source)
+-  - [Patreon](#patreon)
+-- [Contact](#contact)
+-- [Team](#team)
+-- [Thank you, open source](#thank-you-open-source)
+-- [License](#license)
++---
+ 
+-## Introduction
++## Why v3.7.0?
++
++`monicahq/monica`'s `main` / `4.x` branches are a ground‑up rewrite (domain‑driven
++design, the feature is called **Labels**, and there is no full public REST API).
++The assignment's vocabulary — a `tags` table, a `contact_tag`/`taggables` pivot,
++`/api/tags` REST endpoints, and a *"consistent JSON envelope"* — matches the
++**classic Monica**, whose last release is **v3.7.0** (Laravel 8, PHP 8.0/8.1,
++Passport, Predis). That is the version this work builds on.
+ 
+-Monica is an open-source web application to organize and record your interactions with your loved ones. We call it a PRM, or Personal Relationship Management. Think of it as a [CRM](https://en.wikipedia.org/wiki/Customer_relationship_management) (a popular tool used by sales teams in the corporate world) for your friends or family. This is what it currently looks like:
++## What Monica already had (and what I changed)
++
++Classic Monica already ships a tag API (`ApiTagController`, `ApiContactTagController`,
++`CreateTag/UpdateTag/DestroyTag/AssociateTag/DetachTag` services, `TagResource`),
++a `tags` table and a **non‑polymorphic** `contact_tag` pivot, plus a
++`Contact::scopeTags()` filter. So this is an **extension**, not a greenfield build.
++The gaps the assignment asks for — polymorphic pivot, usage counts, category/color,
++RESTful attach/detach by id, delete‑with‑reassign, single‑SQL AND filtering, and
++Redis caching with invalidation — are what I added.
++
++---
++
++## 1. Database & model changes
++
++Three new migrations (`database/migrations/2026_06_05_0000{01,02,03}_*`):
+ 
+-<p align="center">
+-
+-![Screenshot of the application](docs/images/main-app.png)
+-
+-</p>
+-
+-### Purpose
+-
+-Monica allows people to keep track of everything that’s important about their friends and family. Like the activities with them. When you last called someone and what you talked about. It will help you remember the name and the age of their kids. It can also remind you to call someone you haven’t talked to in a while.
+-
+-### Features
+-
+-* Add and manage contacts
+-* Define relationships between contacts
+-* Reminders
+-* Automatic reminders for birthdays
+-* Stay in touch with a contact by sending reminders at a given interval
+-* Management of debts
+-* Ability to add notes to a contact
+-* Ability to record how you met someone
+-* Management of activities with a contact
+-* Management of tasks
+-* Management of gifts given and received and ideas for gifts
+-* Management of addresses and all the different ways to contact someone
+-* Management of contact field types
+-* Management of a contact’s pets
+-* Basic journal
+-* Ability to record how your day went
+-* Upload documents and photos
+-* Export and import of data
+-* Export contacts as vCards
+-* Ability to define custom genders
+-* Ability to define custom activity types
+-* Ability to favorite contacts
+-* Track conversations on social media or SMS
+-* Multiple users
+-* Tags to organize contacts
+-* Ability to define what section should appear on the contact sheet
+-* Multiple currencies
+-* Multiple languages
+-* An API that covers most of the data
+-
+-### Who is it for?
+-
+-This project is **for people who have difficulty remembering details about other people’s lives** – especially those they care about. Yes, you can still use Facebook to achieve this, but you will only be able to see what people do and post, and not add your own notes about them.
+-
+-We’ve also received lots of positive feedback from users who suffer from Asperger syndrome, Alzheimer’s disease, or simply introverts who use this application on a daily basis.
+-
+-### What Monica isn’t
+-
+- * Monica is not a social network and **it never will be**. It’s not meant to be social. It’s designed to be the opposite: it’s for your eyes only.
+- * Monica is not a smart assistant. It won’t guess what you want to do. It’s actually pretty dumb: it will only send you emails for the things you asked to be reminded of.
+- * Monica is not a tool that will scan your data and do nasty things with it. It’s your data, your server, do whatever you want with it. You’re in control of your data.
+-
+-### Where does this tool come from?
+-
+-I originally built this tool to help me in my private life: I’ve been living outside my own country for a long time now. I want to keep notes and remember the life of my friends in my home country and be able to ask the relevant questions when I email them or talk to them over the phone.
+-
+-Moreover, as a foreigner in my new country, I met a lot of other foreigners – and most go back to their countries. I still want to remember the names or ages of their kids. You may call it cheating but considering my poor memory, I call it caring.
+-
+-After a few months, I decided to open source Monica so it could help other people as well.
+-
+-## Get started
+-
+-There are multiple ways of getting started with Monica:
+-
+-1. You can use [our Hosted version](https://monicahq.com "Monica website").  This is the simplest way to use Monica.
+-1. You can install it on your own server by following the [installation instructions here](/docs/installation/readme.md). There are no limitations on Monica if you install it on your own server.
+-
+-    - The downloadable version will always be the most complete version – the same as offered on the paid plan on the Hosted version.
+-    - Self-hosted will always be completely free with no strings attached and you will be in complete control.
+-
+-1. You can deploy straight on a [PaaS platform](https://en.wikipedia.org/wiki/Platform_as_a_service) like:
+-   
+-    - Platform.sh [![Deploy on Platform.sh](https://platform.sh/images/deploy/deploy-button-lg-blue.svg)](https://console.platform.sh/projects/create-project/?template=https%3A%2F%2Fgithub.com%2Fmonicahq%2Fmonica&amp;utm_campaign=deploy_on_platform&amp;utm_medium=button&amp;utm_source=affiliate_links&amp;utm_content=https%3A%2F%2Fgithub.com%2Fmonicahq%2Fmonica)
+-
+-    - [Heroku](https://heroku.com) [![Deploy to Heroku](https://www.herokucdn.com/deploy/button.svg)](https://heroku.com/deploy?template=https://github.com/monicahq/monica/tree/main)
+-
+-
+-### Requirements
+-
+-If you want to host Monica yourself, you will need a server with:
+-
+-- PHP 7.4 or newer
+-- HTTP server with PHP support (eg: Apache, Nginx, Caddy)
+-- Composer
+-- MySQL
+-
+-To successfully build and host Monica, we recommend a system with at least 1.5&thinsp;GB for RAM.  Monica can run on systems with significantly less memory, but due to the high memory requirements of the build process during updates, you may encounter issues and failed builds.
+-
+-### Update your instance
+-
+-Once the software is installed, you’ll need to update it from time to time to have access to the latest features. [Read this document](/docs/installation/update.md) to learn how to do it.
+-
+-## Contribute
+-
+-Do you want to help? That’s awesome. We welcome contributions of all kinds from everyone.
+-
+-Here are some of the things you can do to help.
+-
+-### Contribute as a community
+-
+-- Unlike Fight Club, the best way to help is **to actually talk about Monica** as much as you can in blog posts and articles, or on Twitter and  Facebook.
+-
+-- You can answer questions in [the issue tracker](https://github.com/monicahq/monica/issues) to help other community members.
+-
+-- You can financially support Monica’s development [on Patreon](https://www.patreon.com/monicahq) or by subscribing to [a paid account](https://monicahq.com/pricing).
+-
+-### Contribute as a developer
+-
+-- Read our [Contribution Guide](/CONTRIBUTING.md).
+-
+-- Install [the developer version locally](/docs/contribute/readme.md) so you can start contributing.
+-
+-- Look for [issues labelled ‘Bugs’](https://github.com/monicahq/monica/issues?q=is%3Aopen+is%3Aissue+label%3Abug) if you are looking to have an immediate impact on Monica.
+-
+-- Look for [issues labelled ‘Help Wanted’](https://github.com/monicahq/monica/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22). These are issues that you can solve relatively easily.
+-
+-- Look for [issues labelled ’Good First Issue’](https://github.com/monicahq/monica/labels/good%20first%20issue). These issues are for people who want to contribute, but try to work on a small feature first.
+-
+-- If you are an advanced developer, you can try to tackle [issues labelled ‘Feature Requests’](https://github.com/monicahq/monica/issues?q=is%3Aopen+is%3Aissue+label%3A%22feature+request%22). These are harder to do and will require a lot of back-and-forth with the repository administrator to make sure we are going to the right direction with the product.
+-
+-
+-## Principles, vision, goals and strategy
+-
+-We want to use technology in a way that does not harm human relationships, like big social networks can do.
+-
+-### Principles
+-
+-Monica has a few principles.
+-
+-- It should help have better relationships.
+-
+-- It should be simple to use, simple to contribute to, simple to understand, extremely simple to maintain.
+-
+-- It is not a social network and never will be.
+-
+-- It is not and never will be ad-supported.
+-
+-- Users are not and never will be tracked.
+-
+-- It should be transparent.
+-
+-- It should be open-source.
+-
+-- It should do one thing (documenting social interactions) extremely well, and nothing more.
+-
+-- It should be well documented.
+-
+-### Vision
+-
+-Monica’s vision is to **help people have more meaningful relationships**.
+-
+-### Goals
+-
+-We want to provide a platform that is:
+-
+-- **really easy to use**: we value simplicity over anything else.
+-
+-- **open-source**: we believe everyone should be able to contribute to this tool, and see for themselves that nothing nasty is done behind the scenes that would go against the best interests of the users. We also want to leverage the community to build attractive features and do things that would not be possible otherwise.
+-
+-- **easy to contribute to**: we want to keep the codebase as simple as possible. This has two big advantages: anyone can contribute, and it’s easily maintainable on the long run.
+-
+-- **available everywhere**: Monica should be able to run on any desktop OS or mobile phone easily. This will be made possible by making sure the tool is easily installable by anyone who wants to either contribute or host the platform themselves.
+-
+-### Strategy
+-
+-We think Monica has to become a platform more than an application, so people can build on it.
+-
+-Here what we should do in order to realize our vision:
+-
+-- (**done**) Build an API in order to create an ecosystem. The ecosystem is what will make Monica a successful platform.
+-
+-- (**done**) Build importers and exporters of data. We don’t want to have any vendor lock-ins. Data is the property of the users and they should be able to do whatever they want with it.
+-
+-- (**done**) Be the central point of contact management, by supporting CardDav protocol.
+-
+-- (**done**) Be the central point of calendar events, by supporting CalDav protocol.
+-
+-- (**partially done**) Build great reports so people can have interesting insights on how they interact with their loved ones.
+-
+-- Create a smart recommendation system for gifts. For instance, if my nephew is soon 6 years old in a month, I will be able to receive an email with a list of 5 potential gifts I can offer to a 6 year old boy.
+-
+-- Add more ways of being reminded: Telegram, SMS,...
+-
+-- Create Chrome extensions to load Monica’s data in a sidebar when viewing a contact on Facebook, letting us take additional notes as we see them on Facebook.
+-
+-- Add modules that can be activated on demand. One would be for instance, for the people who wants to use Monica for dating purposes (yes, we’ve received this kind of feedback already).
+-
+-### Monetization
+-
+-While it’s not the driving force behind Monica, it would be great if the tool could generate money so we could work full time on it and sustain it on the long run. We are big fans of [Sentry](https://sentry.io), Wordpress and GitLab and we believe this kind of business model is an inspiring one where everyone wins.
+-
+-If you want to support the development of Monica, consider taking [a paid account](https://www.monicahq.com/pricing), or support us [on Patreon](https://www.patreon.com/monicahq).
+-
+-- The [Hosted version of Monica](https://monicahq.com) is offered in two versions:
+-
+-    * a [free plan](https://app.monicahq.com/register) which includes:
+-        + 10 contacts
+-        + data exporters
+-
+-    * a [paid plan](https://www.monicahq.com/pricing) which includes:
+-        + unlimited contacts
+-        + email reminders
+-        + data importers
+-        + advanced features
+-
+-    * We’re still working on the features included in the paid plan, and these may be subject to change while we work out our business model to make Monica’s development sustainable.
+-
+-    * People who substantially contribute to the GitHub repository (with a pull request that adds value, that gets merged – not a typo fix, for instance) will also have access to the paid version for free.
+-
+-- There is a [Patreon account](https://www.patreon.com/monicahq) for those who want to financially support Monica’s development in another way. The best way to support Monica it is to actually talk about it and help grow its userbase.
+-
+-
+-There are no ads on the platform and there never will be. We will never resell your data on [the Hosted version](https://monicahq.com/) and we have no access to it if you self-host.
+-
+-We are like you, and this is why we are on GitHub: we hate big corporations that do not have at heart the best interests of their users, even if they say otherwise. We believe that the only way to sustain the development of Monica is to actually make money in a good old-fashioned way.
+-
+-### Why Open Source?
+-
+-Why is Monica open source? Is it risky? Will someone steal my code and do a for-profit business that will kill my own business? Why reveal my strategy to the world? These are the kind of questions we’ve received by email already.
+-
+-The answer to these questions is simple: yes, you can fork Monica and make a competing project, make money out of it (even if the license is not super friendly towards that) and I’ll never know. But it’s okay, I don’t mind.
+-
+-I wanted to open source Monica for several reasons:
+-
+-- **I believe that this tool can really change people’s lives.**  
+-    While I aim to make money out of it, I also want everyone to benefit from it. Open sourcing a project like this will help Monica become much bigger than what I imagine myself. While I strongly believe that this software has to follow the vision I have for it, I need to be humble enough to know that ideas come from everywhere, and people have much better ideas than what I can have.
+-
+-- **You can’t make something great alone.**  
+-    While Monica could become a company and hire a bunch of super smart people to work on it, you can’t beat the manpower of an entire community. Open sourcing the product means bugs will be fixed faster, features will be developed faster, and more importantly, developers will be able to contribute to a tool that positively changes their own lives and the lives of other people.
+-
+-- **Doing things in a transparent way leads to formidable things.**  
+-    People respect the project more when they can see how it’s being worked on. You can’t hide nasty things in the code. You can’t do things behind the backs of your users. Doing everything in the open is a major driving force that motivates you to keep doing what’s right.
+-
+-- **Once you’ve created a community of passionate developers around your project, you’ve won.**  
+-    Because developers are very powerful influencers. Developers will create apps around your product, talk about it on forums, and share the project with their friends, families, and colleagues. Cherish the developers – users will follow.
+-
+-### Patreon
+-
+-You can support the development of Monica [on Patreon](https://www.patreon.com/monicahq). Thanks for your help.
+-
+-## Contact
+-
+-## Team
+-
+-Our team is made of two core members:
+-
+-- [Regis Freyd (djaiss)](https://github.com/djaiss)
+-
+-- [Alexis Saettler (asbiin)](https://github.com/asbiin)
+-
+-We are also fortunate to have an amazing [community of developers](https://github.com/monicahq/monica/graphs/contributors) who help us greatly.
+-
+-## Thank you, open source
+-
+-Monica uses a lot of open source projects and we thank them with all our hearts. We hope that providing Monica as an free, open source project will help other people the same way those softwares have helped us.
+-
+-## License
+-
+-Copyright © 2016–2022
+-
+-Licensed under [the AGPL License](/LICENSE.md).
++| Migration | What it does |
++|---|---|
++| `create_taggables_table` | New **polymorphic** pivot `taggables` (`id`, `tag_id`, `taggable_id`, `taggable_type`, `account_id`, timestamps). |
++| `backfill_taggables_from_contact_tag` | Copies every existing `contact_tag` row into `taggables` in **one** idempotent `INSERT … SELECT`. |
++| `add_category_and_color_to_tags` | Adds nullable `tag_category` and `color` to `tags`, plus a `(account_id, tag_category)` index. |
++
++**Indexes** on `taggables` are chosen for the three stated query patterns:
++
++- `UNIQUE (tag_id, taggable_id, taggable_type)` — a tag attaches to an entity at most once.
++- `INDEX (taggable_id, taggable_type)` — *"all tags for a contact"* + morph resolution.
++- `INDEX (tag_id)` — *"all contacts for a tag"* + *"count tag usage"*.
++- `INDEX (account_id)` — tenant scoping.
++- FKs `tag_id → tags`, `account_id → accounts` (both `ON DELETE CASCADE`).
++
++**Models** ([`app/Models/Contact/Contact.php`](app/Models/Contact/Contact.php),
++[`app/Models/Contact/Tag.php`](app/Models/Contact/Tag.php)):
++
++- `Contact::tags()` → `morphToMany(Tag, 'taggable')`; `Tag::contacts()` → `morphedByMany(Contact, 'taggable')`.
++- `Tag::contactsCount()` rewritten to aggregate over `taggables`.
++- New filter scope `Contact::scopeTaggedWithAll(array $tagIds)` (see §3).
++
++The polymorphic table means **activities (or any model) can be tagged later**
++just by adding a relationship — no new pivot table.
++
++## 2. API endpoints
++
++All responses reuse Monica's existing JSON envelope (items → `{ "data": {…} }`,
++paginated lists → `{ "data": […], "links": …, "meta": … }`, errors →
++`{ "error": { "message", "error_code" } }`) and the `auth:api` (Passport) guard.
++
++| Method | Path | Notes |
++|---|---|---|
++| GET | `/api/tags` | Lists tags **with `usage_count`**; response cached in Redis (§4). |
++| POST | `/api/tags` | Now accepts optional `category` and `color`. |
++| PUT | `/api/tags/{id}` | Now accepts optional `category` and `color`. |
++| DELETE | `/api/tags/{id}` | Optional `?reassign_to={tagId}` moves associations before deleting. |
++| POST | `/api/contacts/{id}/tags` | **New** — attach an array of **tag ids**. |
++| DELETE | `/api/contacts/{id}/tags/{tagId}` | **New** — detach a single tag by id. |
++| GET | `/api/contacts?tags[]=1&tags[]=2` | **AND** filter (§3). |
++
++The original name‑based routes (`setTags` / `unsetTags` / `unsetTag`) are kept for
++backward compatibility. `TagResource` now emits `tag_category`, `color`, and
++`usage_count`.
++
++## 3. Contact tag filtering (AND logic, single SQL statement)
++
++`Contact::scopeTaggedWithAll()` expresses the AND match as **one** SQL statement —
++no application‑side looping over tags — and composes with the existing
++`account`/`real`/`active` scopes, sorting and pagination:
++
++```sql
++select * from `contacts`
++where `account_id` = ? and `is_partial` = ? and `is_active` = ?
++  and `contacts`.`id` in (
++        select `taggable_id` from `taggables`
++        where `taggable_type` = ? and `tag_id` in (?, ?)
++        group by `taggable_id`
++        having COUNT(DISTINCT tag_id) = ?      -- must match ALL requested tags
++  )
++  and `contacts`.`deleted_at` is null
++order by `created_at` asc
++```
++
++Using a sub‑query (rather than `GROUP BY` on the outer query) keeps pagination and
++ordering correct. It is wired into `ApiContactController@index` for both the plain
++list and the `?query=` search path, so `?tags[]=…` combines with the existing
++`limit`, `page`, `sort` and `query` parameters.
++
++## 4. Caching (Redis, 10‑minute TTL)
++
++[`app/Services/Tag/TagListCache.php`](app/Services/Tag/TagListCache.php) wraps the
++`GET /api/tags` response.
++
++- **Store:** Redis via the **predis** client (so the `phpredis` C‑extension isn't required). Tests run on the `array` store; both support cache tags, so the logic is identical.
++- **Key format:** `tags:index:account:{account_id}:limit:{limit}:sort:{sort}:dir:{direction}:page:{page}` (pagination/sort are part of the key).
++- **Cache tag:** every key for an account is grouped under `tags_account_{account_id}` so the whole account listing is invalidated in one `flush()`.
++- **TTL:** 600 s.
++- **Invalidation points** (each calls `TagListCache::forget($accountId)`):
++  `CreateTag`, `UpdateTag`, `DestroyTag`, `AssociateTag`, `DetachTag`, and the new
++  `ApiContactTagController@attach` / `@detach`. (Pivot writes don't fire model
++  events, so invalidation is explicit at every mutation site.)
++
++## 5. Tests
++
++New feature tests in [`tests/Api/Tag/TagSystemTest.php`](tests/Api/Tag/TagSystemTest.php)
++cover the four required scenarios (plus pagination and reassign):
++
++1. Create a tag → it appears in the list with a `usage_count`.
++2. Attach two tags to a contact → filtering by **both** returns it; a contact with only one tag is excluded.
++3. Delete a tag attached to contacts → associations are detached (and a reassign variant moves them to another tag).
++4. Creating a tag **invalidates** the cached tag list (asserted via the cache tag/key).
++
++Existing tag tests were migrated from `contact_tag` to `taggables`
++(`ApiTagControllerTest`, `ApiContactTagControllerTest`, the `Contact/Tag` service
++unit tests, and `ImportVCardTest`); the account SQL export
++(`SqlExportAccount`) now exports `taggables`.
++
++### Results
++
++```
++tests/Api/Tag/TagSystemTest.php ................... 6 passed
++tests/Api/ApiTagControllerTest.php ................ 9 passed
++tests/Api/Contact/ApiContactTagControllerTest.php . 9 passed
++tests/Api/Contact/ApiContactControllerTest.php .... 47 passed
++tests/Unit/Services/Contact/Tag/ .................. 16 passed
++tests/Unit/Services/VCard/ImportVCardTest.php ..... 54 passed
++tests/Unit/Models/{Tag,Contact}Test.php ........... 46 passed
++tests/Unit/Services/Account/Settings/*Export* ..... 8 passed
++```
++
++> **Unrelated pre‑existing failures in this environment** (not touched by this
++> work — all have stack traces entirely in framework/vendor code, none in the tag
++> paths):
++> - `tests/Feature/ContactTest.php` (Blade page renders) — front‑end assets aren't
++>   compiled (`public/mix-manifest.json` absent → `mix()` throws). Tests with no
++>   tag involvement (edit work, food preferences, add contact) fail identically.
++>   Run `npm ci && npm run production` to build assets.
++> - `tests/Api/DAV/*` (CalDAV/CardDAV) and `ApiAuthenticateTest` — `sabre/dav`
++>   ETag/precondition and OAuth‑flow behaviour on this PHP/vendor combination.
++>
++> The tag/contact API, service, model and import/export tests above are all green.
++
++---
++
++## Assumptions & trade‑offs
++
++- **Polymorphic migration over additive.** I repointed the live relationships to
++  `taggables` and **kept `contact_tag` in place as a non‑destructive backup**
++  (it's no longer written to). Trade‑off: the backup goes stale after the cutover,
++  but the migration stays fully reversible and nothing is dropped.
++- **Sub‑query AND filter** over a `GROUP BY/HAVING` on the main query — keeps
++  pagination/ordering clean at the cost of one nested scan (well‑indexed via `tag_id`).
++- **Cache‑tag flush** (invalidate the whole account listing) over per‑key
++  surgical invalidation — far simpler and correct; the listing is cheap to rebuild.
++- **predis** instead of the `phpredis` extension, to keep setup extension‑free.
++- **Color** stored as a 7‑char hex string and validated with `^#?[0-9a-fA-F]{6}$`
++  (normalized to a leading `#`). **Category** is a free‑text `tag_category` column.
++- `DELETE /api/tags/{id}` reassign uses `INSERT IGNORE … SELECT` (the unique index
++  dedupes), then deletes the tag (FK cascade cleans the rest).
++
++## Running locally
++
++Requires PHP 8.0/8.1 (the v3.7.0 lock file predates 8.2), MySQL 8 and Redis.
++
++```bash
++# 1. Services
++docker run --name monica-mysql -e MYSQL_ROOT_PASSWORD=secret -e MYSQL_DATABASE=monica \
++  -p 3306:3306 -d mysql:8
++docker run --name monica-redis -p 6379:6379 -d redis:7
++docker exec monica-mysql mysql -uroot -psecret -e "CREATE DATABASE monica_test"
++
++# 2. App
++composer install
++cp .env.example .env      # set DB_*/DB_TEST_*, CACHE_DRIVER=redis, REDIS_CLIENT=predis
++php artisan key:generate
++php artisan migrate                       # main DB (3 new migrations + backfill)
++php artisan migrate --database=testing    # test DB
++php artisan passport:install              # for live API use
++
++# 3. Tests
++vendor/bin/phpunit tests/Api/Tag/TagSystemTest.php
++```
++
++## Changed / added files
++
++```
++A  database/migrations/2026_06_05_000001_create_taggables_table.php
++A  database/migrations/2026_06_05_000002_backfill_taggables_from_contact_tag.php
++A  database/migrations/2026_06_05_000003_add_category_and_color_to_tags.php
++A  app/Services/Tag/TagListCache.php
++A  tests/Api/Tag/TagSystemTest.php
++M  app/Models/Contact/Contact.php          (morphToMany tags + scopeTaggedWithAll)
++M  app/Models/Contact/Tag.php              (morphedByMany + taggables count + fillable)
++M  app/Http/Controllers/Api/ApiTagController.php           (cache + usage_count + reassign)
++M  app/Http/Controllers/Api/ApiContactTagController.php    (attach/detach by id)
++M  app/Http/Controllers/Api/ApiContactController.php       (tag AND filtering)
++M  app/Http/Resources/Tag/Tag.php          (tag_category, color, usage_count)
++M  app/Services/Contact/Tag/{CreateTag,UpdateTag,DestroyTag,AssociateTag,DetachTag}.php
++M  app/Services/Account/Settings/SqlExportAccount.php      (export taggables)
++M  routes/api.php                          (new RESTful tag routes)
++M  tests/...                               (existing tag tests migrated to taggables)
++```
+diff --git a/app/Http/Controllers/Api/ApiContactController.php b/app/Http/Controllers/Api/ApiContactController.php
+index 83325e1..fd5b365 100644
+--- a/app/Http/Controllers/Api/ApiContactController.php
++++ b/app/Http/Controllers/Api/ApiContactController.php
+@@ -44,6 +44,8 @@ class ApiContactController extends ApiController
+      */
+     public function index(Request $request)
+     {
++        $tagIds = $this->getRequestedTagIds($request);
++
+         if ($request->input('query')) {
+             $needle = rawurldecode($request->input('query'));
+ 
+@@ -54,6 +56,9 @@ class ApiContactController extends ApiController
+                     $this->sortDirection
+                 )
+                     ->real()
++                    ->when(! empty($tagIds), function ($query) use ($tagIds) {
++                        return $query->taggedWithAll($tagIds);
++                    })
+                     ->paginate($this->getLimitPerPage());
+             } catch (QueryException $e) {
+                 return $this->respondInvalidQuery();
+@@ -70,6 +75,9 @@ class ApiContactController extends ApiController
+             $contacts = auth()->user()->account->contacts()
+                             ->real()
+                             ->active()
++                            ->when(! empty($tagIds), function ($query) use ($tagIds) {
++                                return $query->taggedWithAll($tagIds);
++                            })
+                             ->orderBy($this->sort, $this->sortDirection)
+                             ->paginate($this->getLimitPerPage());
+         } catch (QueryException $e) {
+@@ -79,6 +87,34 @@ class ApiContactController extends ApiController
+         return ContactResource::collection($contacts);
+     }
+ 
++    /**
++     * Extract the list of tag ids the contacts should be filtered by, from the
++     * `tags[]` query parameter (e.g. ?tags[]=1&tags[]=2). Only integer ids are
++     * kept; AND logic is applied through Contact::scopeTaggedWithAll().
++     *
++     * @param  Request  $request
++     * @return array
++     */
++    private function getRequestedTagIds(Request $request): array
++    {
++        $tags = $request->input('tags', []);
++
++        if (! is_array($tags)) {
++            $tags = [$tags];
++        }
++
++        return collect($tags)
++            ->filter(function ($id) {
++                return is_numeric($id);
++            })
++            ->map(function ($id) {
++                return (int) $id;
++            })
++            ->unique()
++            ->values()
++            ->all();
++    }
++
+     /**
+      * Get the detail of a given contact.
+      *
+diff --git a/app/Http/Controllers/Api/ApiContactTagController.php b/app/Http/Controllers/Api/ApiContactTagController.php
+index 2beb426..f8c271c 100644
+--- a/app/Http/Controllers/Api/ApiContactTagController.php
++++ b/app/Http/Controllers/Api/ApiContactTagController.php
+@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
+ use App\Models\Contact\Tag;
+ use Illuminate\Http\Request;
+ use App\Models\Contact\Contact;
++use App\Services\Tag\TagListCache;
+ use App\Services\Contact\Tag\DetachTag;
+ use Illuminate\Support\Facades\Validator;
+ use App\Services\Contact\Tag\AssociateTag;
+@@ -13,6 +14,93 @@ use App\Http\Resources\Contact\Contact as ContactResource;
+ 
+ class ApiContactTagController extends ApiController
+ {
++    /**
++     * Attach one or more existing tags (by id) to the contact.
++     *
++     * RESTful counterpart of setTags(): POST /api/contacts/{contact}/tags with
++     * a `tags` array of tag ids. Only tags belonging to the account are
++     * accepted.
++     *
++     * @param  Request  $request
++     * @param  int  $contactId
++     */
++    public function attach(Request $request, $contactId)
++    {
++        $accountId = auth()->user()->account_id;
++
++        try {
++            $contact = Contact::where('account_id', $accountId)->findOrFail($contactId);
++        } catch (ModelNotFoundException $e) {
++            return $this->respondNotFound();
++        }
++
++        $validator = Validator::make($request->all(), [
++            'tags' => 'required|array',
++            'tags.*' => 'integer',
++        ]);
++
++        if ($validator->fails()) {
++            return $this->respondValidatorFailed($validator);
++        }
++
++        $contact->throwInactive();
++
++        $tagIds = collect($request->input('tags'))
++            ->filter(function ($id) {
++                return ! empty($id);
++            })
++            ->unique()
++            ->values();
++
++        // Only attach tags that actually belong to the account.
++        $tags = Tag::where('account_id', $accountId)
++            ->whereIn('id', $tagIds)
++            ->get();
++
++        if ($tags->count() !== $tagIds->count()) {
++            return $this->respondNotFound();
++        }
++
++        $sync = $tags->mapWithKeys(function ($tag) use ($accountId) {
++            return [$tag->id => ['account_id' => $accountId]];
++        })->all();
++
++        $contact->tags()->syncWithoutDetaching($sync);
++
++        app(TagListCache::class)->forget($accountId);
++
++        return new ContactResource($contact);
++    }
++
++    /**
++     * Detach a single tag (by id) from the contact.
++     *
++     * RESTful counterpart of unsetTag(): DELETE /api/contacts/{contact}/tags/{tagId}.
++     *
++     * @param  Request  $request
++     * @param  int  $contactId
++     * @param  int  $tagId
++     */
++    public function detach(Request $request, $contactId, $tagId)
++    {
++        $accountId = auth()->user()->account_id;
++
++        try {
++            $contact = Contact::where('account_id', $accountId)->findOrFail($contactId);
++            Tag::where('account_id', $accountId)->findOrFail($tagId);
++        } catch (ModelNotFoundException $e) {
++            return $this->respondNotFound();
++        }
++
++        $contact->throwInactive();
++
++        $contact->tags()->detach($tagId);
++
++        app(TagListCache::class)->forget($accountId);
++
++        return new ContactResource($contact);
++    }
++
+     /**
+      * Associate one or more tags to the contact.
+      *
+diff --git a/app/Http/Controllers/Api/ApiTagController.php b/app/Http/Controllers/Api/ApiTagController.php
+index 7c3f8d5..0c310e4 100644
+--- a/app/Http/Controllers/Api/ApiTagController.php
++++ b/app/Http/Controllers/Api/ApiTagController.php
+@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
+ use App\Models\Contact\Tag;
+ use Illuminate\Http\Request;
+ use Illuminate\Http\JsonResponse;
++use App\Services\Tag\TagListCache;
+ use App\Services\Contact\Tag\CreateTag;
+ use App\Services\Contact\Tag\UpdateTag;
+ use Illuminate\Database\QueryException;
+@@ -27,15 +28,31 @@ class ApiTagController extends ApiController
+      */
+     public function index(Request $request)
+     {
++        $accountId = auth()->user()->account_id;
++
++        $params = [
++            'limit' => $this->getLimitPerPage(),
++            'sort' => $this->sort,
++            'direction' => $this->sortDirection,
++            'page' => (int) $request->input('page', 1),
++        ];
++
+         try {
+-            $tags = auth()->user()->account->tags()
+-                ->orderBy($this->sort, $this->sortDirection)
+-                ->paginate($this->getLimitPerPage());
++            // The rendered response (data + usage counts + pagination meta) is
++            // cached in Redis for 10 minutes and invalidated on any tag change.
++            $payload = app(TagListCache::class)->remember($accountId, $params, function () {
++                $tags = auth()->user()->account->tags()
++                    ->withCount('contacts')
++                    ->orderBy($this->sort, $this->sortDirection)
++                    ->paginate($this->getLimitPerPage());
++
++                return TagResource::collection($tags)->response()->getData(true);
++            });
+         } catch (QueryException $e) {
+             return $this->respondInvalidQuery();
+         }
+ 
+-        return TagResource::collection($tags);
++        return response()->json($payload);
+     }
+ 
+     /**
+@@ -121,6 +138,7 @@ class ApiTagController extends ApiController
+             app(DestroyTag::class)->execute([
+                 'tag_id' => $id,
+                 'account_id' => auth()->user()->account_id,
++                'reassign_to' => $request->input('reassign_to'),
+             ]);
+         } catch (ModelNotFoundException $e) {
+             return $this->respondNotFound();
+@@ -145,7 +163,7 @@ class ApiTagController extends ApiController
+                 ->real()
+                 ->active()
+                 ->whereHas('tags', function (Builder $query) use ($tagId) {
+-                    $query->where('id', $tagId);
++                    $query->where('tags.id', $tagId);
+                 })
+                 ->paginate($this->getLimitPerPage());
+         } catch (QueryException $e) {
+diff --git a/app/Http/Resources/Tag/Tag.php b/app/Http/Resources/Tag/Tag.php
+index 20b24e6..726e322 100644
+--- a/app/Http/Resources/Tag/Tag.php
++++ b/app/Http/Resources/Tag/Tag.php
+@@ -23,6 +23,12 @@ class Tag extends JsonResource
+             'object' => 'tag',
+             'name' => $this->name,
+             'name_slug' => $this->name_slug,
++            'tag_category' => $this->tag_category,
++            'color' => $this->color,
++            // Number of contacts carrying this tag. When the list endpoint eager
++            // loads the count (withCount) we reuse it; otherwise we fall back to
++            // a single count query so the field is always accurate.
++            'usage_count' => (int) ($this->contacts_count ?? $this->contacts()->count()),
+             'account' => [
+                 'id' => $this->account_id,
+             ],
+diff --git a/app/Models/Contact/Contact.php b/app/Models/Contact/Contact.php
+index 299b7e3..03df03c 100644
+--- a/app/Models/Contact/Contact.php
++++ b/app/Models/Contact/Contact.php
+@@ -288,11 +288,14 @@ class Contact extends Model
+     /**
+      * Get the tags records associated with the contact.
+      *
+-     * @return BelongsToMany
++     * Contacts are linked to tags through the polymorphic `taggables` pivot
++     * table so the same tags can be attached to other entities later on.
++     *
++     * @return \Illuminate\Database\Eloquent\Relations\MorphToMany
+      */
+     public function tags()
+     {
+-        return $this->belongsToMany(Tag::class)->withPivot('account_id')->withTimestamps();
++        return $this->morphToMany(Tag::class, 'taggable')->withPivot('account_id')->withTimestamps();
+     }
+ 
+     /**
+@@ -1441,7 +1444,7 @@ class Contact extends Model
+             // gets users who have all the tags
+             foreach ($tags as $tag) {
+                 $query = $query->whereHas('tags', function (Builder $query) use ($tag) {
+-                    $query->where('id', $tag->id);
++                    $query->where('tags.id', $tag->id);
+                 });
+             }
+         }
+@@ -1449,6 +1452,42 @@ class Contact extends Model
+         return $query;
+     }
+ 
++    /**
++     * Filter contacts that are tagged with ALL of the given tag ids (AND logic).
++     *
++     * The filter is expressed as a single SQL statement (no application-side
++     * looping over the tags): a sub-query on the polymorphic `taggables` table
++     * keeps the entities whose number of distinct matching tags equals the
++     * number of requested tags, and the outer query keeps only those contacts.
++     * It composes cleanly with ordering and pagination because no GROUP BY is
++     * applied to the outer query.
++     *
++     * @param  Builder  $query
++     * @param  array  $tagIds
++     * @return Builder
++     */
++    public function scopeTaggedWithAll($query, array $tagIds)
++    {
++        $tagIds = array_values(array_unique(array_filter($tagIds, function ($id) {
++            return is_numeric($id);
++        })));
++
++        if (empty($tagIds)) {
++            return $query;
++        }
++
++        $morphType = $this->getMorphClass();
++
++        return $query->whereIn('contacts.id', function ($sub) use ($tagIds, $morphType) {
++            $sub->from('taggables')
++                ->select('taggable_id')
++                ->where('taggable_type', $morphType)
++                ->whereIn('tag_id', $tagIds)
++                ->groupBy('taggable_id')
++                ->havingRaw('COUNT(DISTINCT tag_id) = ?', [count($tagIds)]);
++        });
++    }
++
+     /**
+      * Indicates the age of the contact at death.
+      *
+diff --git a/app/Models/Contact/Tag.php b/app/Models/Contact/Tag.php
+index 9e5b5d6..2eed2a1 100644
+--- a/app/Models/Contact/Tag.php
++++ b/app/Models/Contact/Tag.php
+@@ -23,6 +23,8 @@ class Tag extends Model
+     protected $fillable = [
+         'name',
+         'name_slug',
++        'tag_category',
++        'color',
+         'account_id',
+     ];
+ 
+@@ -36,10 +38,13 @@ class Tag extends Model
+ 
+     /**
+      * Get the contacts record associated with the tag.
++     *
++     * Tags are linked to their entities through the polymorphic `taggables`
++     * pivot table, so this is the inverse side of Contact::tags().
+      */
+     public function contacts()
+     {
+-        return $this->belongsToMany(Contact::class)->withPivot('account_id')->withTimestamps();
++        return $this->morphedByMany(Contact::class, 'taggable')->withPivot('account_id')->withTimestamps();
+     }
+ 
+     /**
+@@ -47,20 +52,21 @@ class Tag extends Model
+      */
+     public static function contactsCount()
+     {
+-        return DB::table('contact_tag')->selectRaw('COUNT(tag_id) AS contact_count, name, tag_id AS id')
++        return DB::table('taggables')->selectRaw('COUNT(taggables.taggable_id) AS contact_count, tags.name, taggables.tag_id AS id')
+                     ->join('tags', function ($join) {
+-                        $join->on('tags.id', '=', 'contact_tag.tag_id')
+-                           ->on('tags.account_id', '=', 'contact_tag.account_id');
++                        $join->on('tags.id', '=', 'taggables.tag_id')
++                           ->on('tags.account_id', '=', 'taggables.account_id');
+                     })
+                     ->join('contacts', function ($join) {
+-                        $join->on('contacts.id', '=', 'contact_tag.contact_id')
+-                           ->on('contacts.account_id', '=', 'contact_tag.account_id');
++                        $join->on('contacts.id', '=', 'taggables.taggable_id')
++                           ->on('contacts.account_id', '=', 'taggables.account_id');
+                     })
++                    ->where('taggables.taggable_type', Contact::class)
+                     ->where([
+                         'tags.account_id' => auth()->user()->account_id,
+                         'contacts.address_book_id' => null,
+                     ])
+-                    ->groupBy('tag_id')
++                    ->groupBy('taggables.tag_id', 'tags.name')
+                     ->get()
+                     ->sortByCollator('name');
+     }
+diff --git a/app/Services/Account/Settings/SqlExportAccount.php b/app/Services/Account/Settings/SqlExportAccount.php
+index 5aeda3f..d85f119 100644
+--- a/app/Services/Account/Settings/SqlExportAccount.php
++++ b/app/Services/Account/Settings/SqlExportAccount.php
+@@ -423,15 +423,16 @@ SET FOREIGN_KEY_CHECKS=0;
+     }
+ 
+     /**
+-     * Export the Contact Tag table.
++     * Export the Taggables table (polymorphic tag <-> entity pivot).
+      *
+      * @param  array  $data
+      */
+     private function exportContactTag(array $data)
+     {
+         $columns = [
+-            'contact_id',
+             'tag_id',
++            'taggable_id',
++            'taggable_type',
+             'account_id',
+             'created_at',
+             'updated_at',
+@@ -439,7 +440,7 @@ SET FOREIGN_KEY_CHECKS=0;
+ 
+         $foreignKey = 'account_id';
+ 
+-        $this->buildInsertSQLQuery('contact_tag', $foreignKey, $columns, $data);
++        $this->buildInsertSQLQuery('taggables', $foreignKey, $columns, $data);
+     }
+ 
+     /**
+diff --git a/app/Services/Contact/Tag/AssociateTag.php b/app/Services/Contact/Tag/AssociateTag.php
+index f3d5611..f59814f 100644
+--- a/app/Services/Contact/Tag/AssociateTag.php
++++ b/app/Services/Contact/Tag/AssociateTag.php
+@@ -5,6 +5,7 @@ namespace App\Services\Contact\Tag;
+ use App\Models\Contact\Tag;
+ use App\Services\BaseService;
+ use App\Models\Contact\Contact;
++use App\Services\Tag\TagListCache;
+ 
+ class AssociateTag extends BaseService
+ {
+@@ -43,6 +44,8 @@ class AssociateTag extends BaseService
+         // associate the tag to the contact
+         $this->associateToContact($tag, $contact);
+ 
++        app(TagListCache::class)->forget($data['account_id']);
++
+         return $tag;
+     }
+ 
+diff --git a/app/Services/Contact/Tag/CreateTag.php b/app/Services/Contact/Tag/CreateTag.php
+index 96b3be7..f2d14c7 100644
+--- a/app/Services/Contact/Tag/CreateTag.php
++++ b/app/Services/Contact/Tag/CreateTag.php
+@@ -6,6 +6,7 @@ use App\Models\Contact\Tag;
+ use Illuminate\Support\Str;
+ use App\Helpers\LocaleHelper;
+ use App\Services\BaseService;
++use App\Services\Tag\TagListCache;
+ 
+ class CreateTag extends BaseService
+ {
+@@ -19,6 +20,8 @@ class CreateTag extends BaseService
+         return [
+             'account_id' => 'required|integer|exists:accounts,id',
+             'name' => 'required|string',
++            'category' => 'nullable|string|max:255',
++            'color' => ['nullable', 'string', 'regex:/^#?[0-9a-fA-F]{6}$/'],
+         ];
+     }
+ 
+@@ -36,12 +39,33 @@ class CreateTag extends BaseService
+             'account_id' => $data['account_id'],
+             'name' => $data['name'],
+             'name_slug' => Str::slug($data['name'], '-', LocaleHelper::getLang()),
++            'tag_category' => $this->nullOrValue($data, 'category'),
++            'color' => $this->normalizeColor($this->nullOrValue($data, 'color')),
+         ];
+ 
+         if (empty($array['name_slug'])) {
+             $array['name_slug'] = htmlentities($data['name']);
+         }
+ 
+-        return Tag::create($array);
++        $tag = Tag::create($array);
++
++        app(TagListCache::class)->forget($data['account_id']);
++
++        return $tag;
++    }
++
++    /**
++     * Normalize a hex color so it always starts with a '#'.
++     *
++     * @param  string|null  $color
++     * @return string|null
++     */
++    private function normalizeColor($color)
++    {
++        if (empty($color)) {
++            return null;
++        }
++
++        return Str::startsWith($color, '#') ? $color : '#'.$color;
+     }
+ }
+diff --git a/app/Services/Contact/Tag/DestroyTag.php b/app/Services/Contact/Tag/DestroyTag.php
+index a1d177e..dc4a955 100644
+--- a/app/Services/Contact/Tag/DestroyTag.php
++++ b/app/Services/Contact/Tag/DestroyTag.php
+@@ -4,6 +4,8 @@ namespace App\Services\Contact\Tag;
+ 
+ use App\Models\Contact\Tag;
+ use App\Services\BaseService;
++use Illuminate\Support\Facades\DB;
++use App\Services\Tag\TagListCache;
+ 
+ class DestroyTag extends BaseService
+ {
+@@ -17,12 +19,16 @@ class DestroyTag extends BaseService
+         return [
+             'account_id' => 'required|integer|exists:accounts,id',
+             'tag_id' => 'required|integer',
++            'reassign_to' => 'nullable|integer|different:tag_id',
+         ];
+     }
+ 
+     /**
+      * Destroy a tag.
+      *
++     * Optionally reassign every entity tagged with this tag to another tag
++     * (`reassign_to`) before deleting it.
++     *
+      * @param  array  $data
+      * @return bool
+      */
+@@ -33,10 +39,29 @@ class DestroyTag extends BaseService
+         $tag = Tag::where('account_id', $data['account_id'])
+             ->findOrFail($data['tag_id']);
+ 
++        if (! empty($data['reassign_to'])) {
++            $target = Tag::where('account_id', $data['account_id'])
++                ->findOrFail($data['reassign_to']);
++
++            // Move every association of the deleted tag onto the target tag in a
++            // single INSERT ... SELECT. INSERT IGNORE skips entities that already
++            // carry the target tag (the unique index guards against duplicates).
++            DB::statement('
++                INSERT IGNORE INTO taggables (tag_id, taggable_id, taggable_type, account_id, created_at, updated_at)
++                SELECT ?, taggable_id, taggable_type, account_id, created_at, updated_at
++                FROM taggables
++                WHERE tag_id = ?
++            ', [$target->id, $tag->id]);
++        }
++
++        // Detach the tag from all its entities, then delete it. The taggables
++        // foreign key also cascades, cleaning up any leftover rows.
+         $tag->contacts()->detach();
+ 
+         $tag->delete();
+ 
++        app(TagListCache::class)->forget($data['account_id']);
++
+         return true;
+     }
+ }
+diff --git a/app/Services/Contact/Tag/DetachTag.php b/app/Services/Contact/Tag/DetachTag.php
+index 7494d1c..10fcac5 100644
+--- a/app/Services/Contact/Tag/DetachTag.php
++++ b/app/Services/Contact/Tag/DetachTag.php
+@@ -5,6 +5,7 @@ namespace App\Services\Contact\Tag;
+ use App\Models\Contact\Tag;
+ use App\Services\BaseService;
+ use App\Models\Contact\Contact;
++use App\Services\Tag\TagListCache;
+ 
+ class DetachTag extends BaseService
+ {
+@@ -41,5 +42,7 @@ class DetachTag extends BaseService
+             ->findOrFail($data['tag_id']);
+ 
+         $contact->tags()->detach($data['tag_id']);
++
++        app(TagListCache::class)->forget($data['account_id']);
+     }
+ }
+diff --git a/app/Services/Contact/Tag/UpdateTag.php b/app/Services/Contact/Tag/UpdateTag.php
+index 14be3d8..d4d8041 100644
+--- a/app/Services/Contact/Tag/UpdateTag.php
++++ b/app/Services/Contact/Tag/UpdateTag.php
+@@ -6,6 +6,7 @@ use App\Models\Contact\Tag;
+ use Illuminate\Support\Str;
+ use App\Helpers\LocaleHelper;
+ use App\Services\BaseService;
++use App\Services\Tag\TagListCache;
+ 
+ class UpdateTag extends BaseService
+ {
+@@ -20,6 +21,8 @@ class UpdateTag extends BaseService
+             'account_id' => 'required|integer|exists:accounts,id',
+             'tag_id' => 'required|integer',
+             'name' => 'required|string',
++            'category' => 'nullable|string|max:255',
++            'color' => ['nullable', 'string', 'regex:/^#?[0-9a-fA-F]{6}$/'],
+         ];
+     }
+ 
+@@ -39,8 +42,35 @@ class UpdateTag extends BaseService
+ 
+         $tag->name = $data['name'];
+         $tag->name_slug = Str::slug($data['name'], '-', LocaleHelper::getLang());
++
++        // Only touch the optional metadata when it is part of the request, so a
++        // plain name update doesn't wipe an existing category/color.
++        if (array_key_exists('category', $data)) {
++            $tag->tag_category = $this->nullOrValue($data, 'category');
++        }
++        if (array_key_exists('color', $data)) {
++            $tag->color = $this->normalizeColor($this->nullOrValue($data, 'color'));
++        }
++
+         $tag->save();
+ 
++        app(TagListCache::class)->forget($data['account_id']);
++
+         return $tag;
+     }
++
++    /**
++     * Normalize a hex color so it always starts with a '#'.
++     *
++     * @param  string|null  $color
++     * @return string|null
++     */
++    private function normalizeColor($color)
++    {
++        if (empty($color)) {
++            return null;
++        }
++
++        return Str::startsWith($color, '#') ? $color : '#'.$color;
++    }
+ }
+diff --git a/app/Services/Tag/TagListCache.php b/app/Services/Tag/TagListCache.php
+new file mode 100644
+index 0000000..83eb483
+--- /dev/null
++++ b/app/Services/Tag/TagListCache.php
+@@ -0,0 +1,97 @@
++<?php
++
++namespace App\Services\Tag;
++
++use Closure;
++use Illuminate\Support\Facades\Cache;
++
++/**
++ * Caching layer for the "list tags with usage count" endpoint (GET /api/tags).
++ *
++ * That endpoint is read-heavy and runs an aggregate (usage count per tag), so
++ * its rendered response is cached in Redis for 10 minutes.
++ *
++ * Cache key format:
++ *     tags:index:account:{account_id}:limit:{limit}:sort:{sort}:dir:{direction}:page:{page}
++ *
++ * Every key for an account is grouped under the cache tag:
++ *     tags_account_{account_id}
++ * so the whole account's tag listing (every page / sort / limit combination)
++ * can be invalidated in one call.
++ *
++ * Invalidation points (each calls forget()):
++ *   - tag created           App\Services\Contact\Tag\CreateTag
++ *   - tag updated           App\Services\Contact\Tag\UpdateTag
++ *   - tag deleted           App\Services\Contact\Tag\DestroyTag
++ *   - tag attached          App\Services\Contact\Tag\AssociateTag
++ *                           App\Http\Controllers\Api\ApiContactTagController@attach
++ *   - tag detached          App\Services\Contact\Tag\DetachTag
++ *                           App\Http\Controllers\Api\ApiContactTagController@detach
++ */
++class TagListCache
++{
++    /**
++     * Time to live, in seconds (10 minutes).
++     *
++     * @var int
++     */
++    const TTL = 600;
++
++    /**
++     * The cache tag grouping every cached page for a given account.
++     *
++     * @param  int  $accountId
++     * @return string
++     */
++    public static function cacheTag(int $accountId): string
++    {
++        return 'tags_account_'.$accountId;
++    }
++
++    /**
++     * Build the cache key for a specific listing (account + pagination + sort).
++     *
++     * @param  int  $accountId
++     * @param  array  $params
++     * @return string
++     */
++    public static function key(int $accountId, array $params): string
++    {
++        return sprintf(
++            'tags:index:account:%d:limit:%s:sort:%s:dir:%s:page:%s',
++            $accountId,
++            $params['limit'] ?? 0,
++            $params['sort'] ?? 'created_at',
++            $params['direction'] ?? 'asc',
++            $params['page'] ?? 1
++        );
++    }
++
++    /**
++     * Return the cached listing or compute and cache it for 10 minutes.
++     *
++     * @param  int  $accountId
++     * @param  array  $params
++     * @param  Closure  $callback
++     * @return mixed
++     */
++    public function remember(int $accountId, array $params, Closure $callback)
++    {
++        return Cache::tags(self::cacheTag($accountId))->remember(
++            self::key($accountId, $params),
++            self::TTL,
++            $callback
++        );
++    }
++
++    /**
++     * Flush every cached tag listing for the given account.
++     *
++     * @param  int  $accountId
++     * @return void
++     */
++    public function forget(int $accountId): void
++    {
++        Cache::tags(self::cacheTag($accountId))->flush();
++    }
++}
+diff --git a/database/migrations/2026_06_05_000001_create_taggables_table.php b/database/migrations/2026_06_05_000001_create_taggables_table.php
+new file mode 100644
+index 0000000..074616d
+--- /dev/null
++++ b/database/migrations/2026_06_05_000001_create_taggables_table.php
+@@ -0,0 +1,63 @@
++<?php
++
++use Illuminate\Support\Facades\Schema;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Database\Migrations\Migration;
++
++/**
++ * Introduce a polymorphic pivot table for tags.
++ *
++ * Monica originally links tags to contacts through the dedicated, non
++ * polymorphic `contact_tag` table. To allow tagging other entities in the
++ * future (activities, notes, ...) without creating a new pivot table each
++ * time, we move to a single polymorphic `taggables` table.
++ *
++ * The existing `contact_tag` table is intentionally left untouched by this
++ * migration: it is kept as a backup of the pre-migration state and can be used
++ * to roll back. The data is copied over in a dedicated follow-up migration.
++ */
++class CreateTaggablesTable extends Migration
++{
++    /**
++     * Run the migrations.
++     *
++     * @return void
++     */
++    public function up()
++    {
++        Schema::create('taggables', function (Blueprint $table) {
++            $table->increments('id');
++            $table->unsignedInteger('tag_id');
++            $table->unsignedInteger('taggable_id');
++            $table->string('taggable_type');
++            $table->unsignedInteger('account_id');
++            $table->timestamps();
++
++            // A tag can only be attached once to a given entity.
++            $table->unique(['tag_id', 'taggable_id', 'taggable_type'], 'taggables_unique');
++
++            // Query pattern: "all tags for an entity" (e.g. all tags of a contact)
++            // and generic morph resolution.
++            $table->index(['taggable_id', 'taggable_type'], 'taggables_morph_index');
++
++            // Query pattern: "all entities for a given tag" and "count tag usage".
++            $table->index('tag_id', 'taggables_tag_id_index');
++
++            // Tenant scoping.
++            $table->index('account_id', 'taggables_account_id_index');
++
++            $table->foreign('tag_id')->references('id')->on('tags')->onDelete('cascade');
++            $table->foreign('account_id')->references('id')->on('accounts')->onDelete('cascade');
++        });
++    }
++
++    /**
++     * Reverse the migrations.
++     *
++     * @return void
++     */
++    public function down()
++    {
++        Schema::dropIfExists('taggables');
++    }
++}
+diff --git a/database/migrations/2026_06_05_000002_backfill_taggables_from_contact_tag.php b/database/migrations/2026_06_05_000002_backfill_taggables_from_contact_tag.php
+new file mode 100644
+index 0000000..3c0c1ea
+--- /dev/null
++++ b/database/migrations/2026_06_05_000002_backfill_taggables_from_contact_tag.php
+@@ -0,0 +1,53 @@
++<?php
++
++use App\Models\Contact\Contact;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Database\Migrations\Migration;
++
++/**
++ * Copy every existing contact <-> tag association from the legacy `contact_tag`
++ * pivot into the new polymorphic `taggables` table.
++ *
++ * This runs as a single `INSERT ... SELECT` statement (no application-side
++ * looping) and is idempotent: rows already present in `taggables` are skipped,
++ * so the migration is safe to re-run.
++ */
++class BackfillTaggablesFromContactTag extends Migration
++{
++    /**
++     * Run the migrations.
++     *
++     * @return void
++     */
++    public function up()
++    {
++        $type = Contact::class;
++
++        DB::statement('
++            INSERT INTO taggables (tag_id, taggable_id, taggable_type, account_id, created_at, updated_at)
++            SELECT ct.tag_id, ct.contact_id, ?, ct.account_id, ct.created_at, ct.updated_at
++            FROM contact_tag ct
++            WHERE NOT EXISTS (
++                SELECT 1 FROM taggables t
++                WHERE t.tag_id = ct.tag_id
++                  AND t.taggable_id = ct.contact_id
++                  AND t.taggable_type = ?
++            )
++        ', [$type, $type]);
++    }
++
++    /**
++     * Reverse the migrations.
++     *
++     * Only removes the contact rows that were backfilled, leaving any tags
++     * attached to other entity types intact.
++     *
++     * @return void
++     */
++    public function down()
++    {
++        DB::table('taggables')
++            ->where('taggable_type', Contact::class)
++            ->delete();
++    }
++}
+diff --git a/database/migrations/2026_06_05_000003_add_category_and_color_to_tags.php b/database/migrations/2026_06_05_000003_add_category_and_color_to_tags.php
+new file mode 100644
+index 0000000..077ec96
+--- /dev/null
++++ b/database/migrations/2026_06_05_000003_add_category_and_color_to_tags.php
+@@ -0,0 +1,45 @@
++<?php
++
++use Illuminate\Support\Facades\Schema;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Database\Migrations\Migration;
++
++/**
++ * Add optional grouping/presentation metadata to tags:
++ *  - `tag_category` lets users group tags ("Personal", "Work", "Networking").
++ *  - `color` stores an optional hex color (e.g. "#1abc9c") for the UI.
++ *
++ * `tags.account_id` already carries an index through the foreign key added in
++ * the 2019 add_foreign_keys migration, so we only add the new index needed for
++ * grouping/filtering tags by category.
++ */
++class AddCategoryAndColorToTags extends Migration
++{
++    /**
++     * Run the migrations.
++     *
++     * @return void
++     */
++    public function up()
++    {
++        Schema::table('tags', function (Blueprint $table) {
++            $table->string('tag_category')->nullable()->after('name_slug');
++            $table->string('color', 7)->nullable()->after('tag_category');
++
++            $table->index(['account_id', 'tag_category'], 'tags_account_category_index');
++        });
++    }
++
++    /**
++     * Reverse the migrations.
++     *
++     * @return void
++     */
++    public function down()
++    {
++        Schema::table('tags', function (Blueprint $table) {
++            $table->dropIndex('tags_account_category_index');
++            $table->dropColumn(['tag_category', 'color']);
++        });
++    }
++}
+diff --git a/routes/api.php b/routes/api.php
+index 8722b95..5520092 100644
+--- a/routes/api.php
++++ b/routes/api.php
+@@ -42,6 +42,10 @@ Route::group(['middleware' => ['auth:api']], function () {
+         Route::post('/contacts/{contact}/unsetTags', 'ApiContactTagController@unsetTags');
+         Route::post('/contacts/{contact}/unsetTag', 'ApiContactTagController@unsetTag');
+ 
++        // RESTful tag attach/detach by tag id (array of ids on attach)
++        Route::post('/contacts/{contact}/tags', 'ApiContactTagController@attach');
++        Route::delete('/contacts/{contact}/tags/{tagId}', 'ApiContactTagController@detach');
++
+         // Places
+         Route::apiResource('places', 'Account\\ApiPlaceController');
+ 
+diff --git a/tests/Api/ApiTagControllerTest.php b/tests/Api/ApiTagControllerTest.php
+index f3c3a55..b1e3efb 100644
+--- a/tests/Api/ApiTagControllerTest.php
++++ b/tests/Api/ApiTagControllerTest.php
+@@ -16,6 +16,9 @@ class ApiTagControllerTest extends ApiTestCase
+         'object',
+         'name',
+         'name_slug',
++        'tag_category',
++        'color',
++        'usage_count',
+         'account' => [
+             'id',
+         ],
+@@ -272,7 +275,7 @@ class ApiTagControllerTest extends ApiTestCase
+ 
+         $response->assertStatus(200);
+ 
+-        $this->assertDatabaseMissing('contact_tag', [
++        $this->assertDatabaseMissing('taggables', [
+             'account_id' => $user->account_id,
+             'tag_id' => $tag->id,
+         ]);
+@@ -299,14 +302,16 @@ class ApiTagControllerTest extends ApiTestCase
+         $response = $this->json('POST', "/api/contacts/{$contact1->id}/setTags", ['tags' => [$tag->name]]);
+         $response = $this->json('POST', "/api/contacts/{$contact2->id}/setTags", ['tags' => [$tag->name]]);
+ 
+-        $this->assertDatabaseHas('contact_tag', [
++        $this->assertDatabaseHas('taggables', [
+             'account_id' => $user->account_id,
+-            'contact_id' => $contact1->id,
++            'taggable_id' => $contact1->id,
++            'taggable_type' => Contact::class,
+             'tag_id' => $tag->id,
+         ]);
+-        $this->assertDatabaseHas('contact_tag', [
++        $this->assertDatabaseHas('taggables', [
+             'account_id' => $user->account_id,
+-            'contact_id' => $contact2->id,
++            'taggable_id' => $contact2->id,
++            'taggable_type' => Contact::class,
+             'tag_id' => $tag->id,
+         ]);
+ 
+@@ -314,14 +319,16 @@ class ApiTagControllerTest extends ApiTestCase
+ 
+         $response->assertStatus(200);
+ 
+-        $this->assertDatabaseMissing('contact_tag', [
++        $this->assertDatabaseMissing('taggables', [
+             'account_id' => $user->account_id,
+-            'contact_id' => $contact1->id,
++            'taggable_id' => $contact1->id,
++            'taggable_type' => Contact::class,
+             'tag_id' => $tag->id,
+         ]);
+-        $this->assertDatabaseMissing('contact_tag', [
++        $this->assertDatabaseMissing('taggables', [
+             'account_id' => $user->account_id,
+-            'contact_id' => $contact2->id,
++            'taggable_id' => $contact2->id,
++            'taggable_type' => Contact::class,
+             'tag_id' => $tag->id,
+         ]);
+         $this->assertDatabaseMissing('tags', [
+diff --git a/tests/Api/Contact/ApiContactTagControllerTest.php b/tests/Api/Contact/ApiContactTagControllerTest.php
+index 75287df..2cce048 100644
+--- a/tests/Api/Contact/ApiContactTagControllerTest.php
++++ b/tests/Api/Contact/ApiContactTagControllerTest.php
+@@ -54,15 +54,17 @@ class ApiContactTagControllerTest extends ApiTestCase
+             'name' => 'very-specific-tag-name-2',
+         ]);
+ 
+-        $this->assertDatabaseHas('contact_tag', [
++        $this->assertDatabaseHas('taggables', [
+             'account_id' => $user->account_id,
+-            'contact_id' => $contact->id,
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
+             'tag_id' => $tagId1,
+         ]);
+ 
+-        $this->assertDatabaseHas('contact_tag', [
++        $this->assertDatabaseHas('taggables', [
+             'account_id' => $user->account_id,
+-            'contact_id' => $contact->id,
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
+             'tag_id' => $tagId2,
+         ]);
+     }
+@@ -100,15 +102,17 @@ class ApiContactTagControllerTest extends ApiTestCase
+             'name' => 'very-specific-tag-name-2',
+         ]);
+ 
+-        $this->assertDatabaseHas('contact_tag', [
++        $this->assertDatabaseHas('taggables', [
+             'account_id' => $user->account_id,
+-            'contact_id' => $contact->id,
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
+             'tag_id' => $tagId1,
+         ]);
+ 
+-        $this->assertDatabaseHas('contact_tag', [
++        $this->assertDatabaseHas('taggables', [
+             'account_id' => $user->account_id,
+-            'contact_id' => $contact->id,
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
+             'tag_id' => $tagId2,
+         ]);
+     }
+@@ -169,13 +173,15 @@ class ApiContactTagControllerTest extends ApiTestCase
+             'name' => $tag->name,
+         ]);
+ 
+-        $this->assertDatabaseHas('contact_tag', [
+-            'contact_id' => $contact->id,
++        $this->assertDatabaseHas('taggables', [
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
+             'tag_id' => $tag2->id,
+             'account_id' => $user->account_id,
+         ]);
+-        $this->assertDatabaseMissing('contact_tag', [
+-            'contact_id' => $contact->id,
++        $this->assertDatabaseMissing('taggables', [
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
+             'tag_id' => $tag->id,
+             'account_id' => $user->account_id,
+         ]);
+@@ -229,18 +235,21 @@ class ApiContactTagControllerTest extends ApiTestCase
+         $response->assertJsonMissing([
+             'name' => $tag2->name,
+         ]);
+-        $this->assertDatabaseMissing('contact_tag', [
+-            'contact_id' => $contact->id,
++        $this->assertDatabaseMissing('taggables', [
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
+             'account_id' => $user->account_id,
+             'tag_id' => $tag->id,
+         ]);
+-        $this->assertDatabaseMissing('contact_tag', [
+-            'contact_id' => $contact->id,
++        $this->assertDatabaseMissing('taggables', [
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
+             'account_id' => $user->account_id,
+             'tag_id' => $tag2->id,
+         ]);
+-        $this->assertDatabaseHas('contact_tag', [
+-            'contact_id' => $contact->id,
++        $this->assertDatabaseHas('taggables', [
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
+             'account_id' => $user->account_id,
+             'tag_id' => $tag3->id,
+         ]);
+@@ -281,9 +290,73 @@ class ApiContactTagControllerTest extends ApiTestCase
+             'name' => $tag2->name,
+         ]);
+ 
+-        $this->assertDatabaseMissing('contact_tag', [
+-            'contact_id' => $contact->id,
++        $this->assertDatabaseMissing('taggables', [
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
+             'account_id' => $user->account_id,
+         ]);
+     }
++
++    /** @test */
++    public function it_attaches_tags_by_id_through_the_restful_endpoint()
++    {
++        $user = $this->signin();
++
++        $contact = factory(Contact::class)->create([
++            'account_id' => $user->account_id,
++        ]);
++        $tag1 = factory(Tag::class)->create(['account_id' => $user->account_id]);
++        $tag2 = factory(Tag::class)->create(['account_id' => $user->account_id]);
++
++        $response = $this->json('POST', "/api/contacts/{$contact->id}/tags", [
++            'tags' => [$tag1->id, $tag2->id],
++        ]);
++
++        $response->assertStatus(200);
++
++        $this->assertDatabaseHas('taggables', [
++            'account_id' => $user->account_id,
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
++            'tag_id' => $tag1->id,
++        ]);
++        $this->assertDatabaseHas('taggables', [
++            'account_id' => $user->account_id,
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
++            'tag_id' => $tag2->id,
++        ]);
++    }
++
++    /** @test */
++    public function it_detaches_a_single_tag_by_id_through_the_restful_endpoint()
++    {
++        $user = $this->signin();
++
++        $contact = factory(Contact::class)->create([
++            'account_id' => $user->account_id,
++        ]);
++        $tag1 = factory(Tag::class)->create(['account_id' => $user->account_id]);
++        $tag2 = factory(Tag::class)->create(['account_id' => $user->account_id]);
++
++        $contact->tags()->syncWithoutDetaching([
++            $tag1->id => ['account_id' => $user->account_id],
++            $tag2->id => ['account_id' => $user->account_id],
++        ]);
++
++        $response = $this->json('DELETE', "/api/contacts/{$contact->id}/tags/{$tag1->id}");
++
++        $response->assertStatus(200);
++
++        $this->assertDatabaseMissing('taggables', [
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
++            'tag_id' => $tag1->id,
++        ]);
++        $this->assertDatabaseHas('taggables', [
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
++            'tag_id' => $tag2->id,
++        ]);
++    }
+ }
+diff --git a/tests/Api/Tag/TagSystemTest.php b/tests/Api/Tag/TagSystemTest.php
+new file mode 100644
+index 0000000..7a2da7b
+--- /dev/null
++++ b/tests/Api/Tag/TagSystemTest.php
+@@ -0,0 +1,234 @@
++<?php
++
++namespace Tests\Api\Tag;
++
++use Tests\ApiTestCase;
++use App\Models\Contact\Tag;
++use App\Models\Contact\Contact;
++use App\Services\Tag\TagListCache;
++use Illuminate\Support\Facades\Cache;
++use Illuminate\Foundation\Testing\DatabaseTransactions;
++
++/**
++ * Feature tests for the extended tag system: usage counts, multi-tag AND
++ * filtering, detach/reassign on delete, and Redis cache invalidation.
++ */
++class TagSystemTest extends ApiTestCase
++{
++    use DatabaseTransactions;
++
++    /**
++     * Cache key the list endpoint uses for the default (unparameterized) call.
++     */
++    private function defaultListCacheKey(int $accountId): string
++    {
++        return TagListCache::key($accountId, [
++            'limit' => 0,
++            'sort' => 'created_at',
++            'direction' => 'asc',
++            'page' => 1,
++        ]);
++    }
++
++    /** @test */
++    public function it_creates_a_tag_and_it_appears_in_the_tag_list_with_a_usage_count()
++    {
++        $user = $this->signin();
++
++        $response = $this->json('POST', '/api/tags', [
++            'name' => 'Colleague',
++            'category' => 'Work',
++            'color' => '#1abc9c',
++        ]);
++
++        $response->assertStatus(201);
++        $tagId = $response->json('data.id');
++
++        $response->assertJsonFragment([
++            'object' => 'tag',
++            'id' => $tagId,
++            'name' => 'Colleague',
++            'tag_category' => 'Work',
++            'color' => '#1abc9c',
++            'usage_count' => 0,
++        ]);
++
++        $this->assertDatabaseHas('tags', [
++            'account_id' => $user->account_id,
++            'id' => $tagId,
++            'name' => 'Colleague',
++            'tag_category' => 'Work',
++            'color' => '#1abc9c',
++        ]);
++
++        // It now shows up in the list endpoint, with a usage count.
++        $list = $this->json('GET', '/api/tags');
++        $list->assertStatus(200);
++        $list->assertJsonFragment([
++            'id' => $tagId,
++            'name' => 'Colleague',
++            'usage_count' => 0,
++        ]);
++    }
++
++    /** @test */
++    public function it_filters_contacts_having_all_of_the_given_tags()
++    {
++        $user = $this->signin();
++
++        $tagA = factory(Tag::class)->create(['account_id' => $user->account_id]);
++        $tagB = factory(Tag::class)->create(['account_id' => $user->account_id]);
++
++        // Contact with BOTH tags -> should match.
++        $both = factory(Contact::class)->create(['account_id' => $user->account_id]);
++        $both->tags()->syncWithoutDetaching([
++            $tagA->id => ['account_id' => $user->account_id],
++            $tagB->id => ['account_id' => $user->account_id],
++        ]);
++
++        // Contact with only ONE tag -> should NOT match (AND logic).
++        $one = factory(Contact::class)->create(['account_id' => $user->account_id]);
++        $one->tags()->syncWithoutDetaching([
++            $tagA->id => ['account_id' => $user->account_id],
++        ]);
++
++        // Contact with NO tags -> should NOT match.
++        factory(Contact::class)->create(['account_id' => $user->account_id]);
++
++        $response = $this->json('GET', '/api/contacts?tags[]='.$tagA->id.'&tags[]='.$tagB->id);
++
++        $response->assertStatus(200);
++
++        $ids = collect($response->json('data'))->pluck('id')->all();
++
++        $this->assertCount(1, $ids);
++        $this->assertContains($both->id, $ids);
++        $this->assertNotContains($one->id, $ids);
++    }
++
++    /** @test */
++    public function it_still_paginates_when_filtering_by_tags()
++    {
++        $user = $this->signin();
++
++        $tag = factory(Tag::class)->create(['account_id' => $user->account_id]);
++
++        for ($i = 0; $i < 3; $i++) {
++            $contact = factory(Contact::class)->create(['account_id' => $user->account_id]);
++            $contact->tags()->syncWithoutDetaching([
++                $tag->id => ['account_id' => $user->account_id],
++            ]);
++        }
++
++        $response = $this->json('GET', '/api/contacts?tags[]='.$tag->id.'&limit=2');
++
++        $response->assertStatus(200);
++        $response->assertJsonFragment([
++            'total' => 3,
++            'current_page' => 1,
++            'per_page' => '2',
++            'last_page' => 2,
++        ]);
++        $this->assertCount(2, $response->json('data'));
++    }
++
++    /** @test */
++    public function deleting_a_tag_detaches_it_from_all_contacts()
++    {
++        $user = $this->signin();
++
++        $tag = factory(Tag::class)->create(['account_id' => $user->account_id]);
++        $contact1 = factory(Contact::class)->create(['account_id' => $user->account_id]);
++        $contact2 = factory(Contact::class)->create(['account_id' => $user->account_id]);
++
++        foreach ([$contact1, $contact2] as $contact) {
++            $contact->tags()->syncWithoutDetaching([
++                $tag->id => ['account_id' => $user->account_id],
++            ]);
++        }
++
++        $this->assertDatabaseHas('taggables', [
++            'taggable_id' => $contact1->id,
++            'taggable_type' => Contact::class,
++            'tag_id' => $tag->id,
++        ]);
++
++        $response = $this->json('DELETE', '/api/tags/'.$tag->id);
++        $response->assertStatus(200);
++
++        // The tag and every association are gone.
++        $this->assertDatabaseMissing('tags', [
++            'id' => $tag->id,
++        ]);
++        $this->assertDatabaseMissing('taggables', [
++            'taggable_id' => $contact1->id,
++            'taggable_type' => Contact::class,
++            'tag_id' => $tag->id,
++        ]);
++        $this->assertDatabaseMissing('taggables', [
++            'taggable_id' => $contact2->id,
++            'taggable_type' => Contact::class,
++            'tag_id' => $tag->id,
++        ]);
++    }
++
++    /** @test */
++    public function deleting_a_tag_can_reassign_its_contacts_to_another_tag()
++    {
++        $user = $this->signin();
++
++        $old = factory(Tag::class)->create(['account_id' => $user->account_id]);
++        $new = factory(Tag::class)->create(['account_id' => $user->account_id]);
++        $contact = factory(Contact::class)->create(['account_id' => $user->account_id]);
++
++        $contact->tags()->syncWithoutDetaching([
++            $old->id => ['account_id' => $user->account_id],
++        ]);
++
++        $response = $this->json('DELETE', '/api/tags/'.$old->id.'?reassign_to='.$new->id);
++        $response->assertStatus(200);
++
++        // Old tag gone, contact now carries the target tag.
++        $this->assertDatabaseMissing('tags', ['id' => $old->id]);
++        $this->assertDatabaseMissing('taggables', [
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
++            'tag_id' => $old->id,
++        ]);
++        $this->assertDatabaseHas('taggables', [
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
++            'tag_id' => $new->id,
++        ]);
++    }
++
++    /** @test */
++    public function creating_a_tag_invalidates_the_cached_tag_list()
++    {
++        $user = $this->signin();
++
++        factory(Tag::class)->create(['account_id' => $user->account_id]);
++
++        $cacheTag = TagListCache::cacheTag($user->account_id);
++        $key = $this->defaultListCacheKey($user->account_id);
++
++        // Warm the cache.
++        $this->json('GET', '/api/tags')->assertStatus(200);
++        $this->assertTrue(
++            Cache::tags($cacheTag)->has($key),
++            'The tag list should be cached after the first request.'
++        );
++
++        // Creating a tag must invalidate the cached list.
++        $this->json('POST', '/api/tags', ['name' => 'Freshly created'])->assertStatus(201);
++        $this->assertFalse(
++            Cache::tags($cacheTag)->has($key),
++            'The cached tag list should be invalidated when a tag is created.'
++        );
++
++        // And the next read reflects the new tag.
++        $list = $this->json('GET', '/api/tags');
++        $list->assertStatus(200);
++        $list->assertJsonFragment(['name' => 'Freshly created']);
++    }
++}
+diff --git a/tests/Unit/Services/Contact/Tag/AssociateTagTest.php b/tests/Unit/Services/Contact/Tag/AssociateTagTest.php
+index 0339928..d97bfb3 100644
+--- a/tests/Unit/Services/Contact/Tag/AssociateTagTest.php
++++ b/tests/Unit/Services/Contact/Tag/AssociateTagTest.php
+@@ -34,9 +34,10 @@ class AssociateTagTest extends TestCase
+             'name_slug' => '朋友',
+         ]);
+ 
+-        $this->assertDatabaseHas('contact_tag', [
++        $this->assertDatabaseHas('taggables', [
+             'account_id' => $contact->account_id,
+-            'contact_id' => $contact->id,
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
+             'tag_id' => $tag->id,
+         ]);
+ 
+@@ -65,9 +66,10 @@ class AssociateTagTest extends TestCase
+             'name_slug' => 'central-perk',
+         ]);
+ 
+-        $this->assertDatabaseHas('contact_tag', [
++        $this->assertDatabaseHas('taggables', [
+             'account_id' => $contact->account_id,
+-            'contact_id' => $contact->id,
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
+             'tag_id' => $tag->id,
+         ]);
+ 
+@@ -91,9 +93,10 @@ class AssociateTagTest extends TestCase
+             'name_slug' => $tag->name_slug,
+         ]);
+ 
+-        $this->assertDatabaseMissing('contact_tag', [
++        $this->assertDatabaseMissing('taggables', [
+             'account_id' => $contact->account_id,
+-            'contact_id' => $contact->id,
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
+             'tag_id' => $tag->id,
+         ]);
+ 
+@@ -111,9 +114,10 @@ class AssociateTagTest extends TestCase
+             'name_slug' => 'central-perk',
+         ]);
+ 
+-        $this->assertDatabaseHas('contact_tag', [
++        $this->assertDatabaseHas('taggables', [
+             'account_id' => $contact->account_id,
+-            'contact_id' => $contact->id,
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
+             'tag_id' => $tag->id,
+         ]);
+ 
+diff --git a/tests/Unit/Services/Contact/Tag/DestroyTagTest.php b/tests/Unit/Services/Contact/Tag/DestroyTagTest.php
+index 6c709c2..8b10326 100644
+--- a/tests/Unit/Services/Contact/Tag/DestroyTagTest.php
++++ b/tests/Unit/Services/Contact/Tag/DestroyTagTest.php
+@@ -30,9 +30,10 @@ class DestroyTagTest extends TestCase
+             ],
+         ]);
+ 
+-        $this->assertDatabaseHas('contact_tag', [
++        $this->assertDatabaseHas('taggables', [
+             'account_id' => $contact->account_id,
+-            'contact_id' => $contact->id,
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
+             'tag_id' => $tag->id,
+         ]);
+ 
+@@ -44,9 +45,10 @@ class DestroyTagTest extends TestCase
+ 
+         app(DestroyTag::class)->execute($request);
+ 
+-        $this->assertDatabaseMissing('contact_tag', [
++        $this->assertDatabaseMissing('taggables', [
+             'account_id' => $contact->account_id,
+-            'contact_id' => $contact->id,
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
+         ]);
+ 
+         $this->assertDatabaseMissing('tags', [
+diff --git a/tests/Unit/Services/Contact/Tag/DetachTagTest.php b/tests/Unit/Services/Contact/Tag/DetachTagTest.php
+index 0a5a9ad..58a642d 100644
+--- a/tests/Unit/Services/Contact/Tag/DetachTagTest.php
++++ b/tests/Unit/Services/Contact/Tag/DetachTagTest.php
+@@ -30,9 +30,10 @@ class DetachTagTest extends TestCase
+             ],
+         ]);
+ 
+-        $this->assertDatabaseHas('contact_tag', [
++        $this->assertDatabaseHas('taggables', [
+             'account_id' => $contact->account_id,
+-            'contact_id' => $contact->id,
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
+             'tag_id' => $tag->id,
+         ]);
+ 
+@@ -44,9 +45,10 @@ class DetachTagTest extends TestCase
+ 
+         app(DetachTag::class)->execute($request);
+ 
+-        $this->assertDatabaseMissing('contact_tag', [
++        $this->assertDatabaseMissing('taggables', [
+             'account_id' => $contact->account_id,
+-            'contact_id' => $contact->id,
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
+         ]);
+     }
+ 
+diff --git a/tests/Unit/Services/VCard/ImportVCardTest.php b/tests/Unit/Services/VCard/ImportVCardTest.php
+index a166c81..c533ac8 100644
+--- a/tests/Unit/Services/VCard/ImportVCardTest.php
++++ b/tests/Unit/Services/VCard/ImportVCardTest.php
+@@ -1239,14 +1239,16 @@ END:VCARD', Reader::OPTION_FORGIVING + Reader::OPTION_IGNORE_INVALID_LINES);
+         ]);
+         $this->invokePrivateMethod($importVCard, 'importCategories', [$contact, $vcard]);
+ 
+-        $this->assertDatabaseHas('contact_tag', [
++        $this->assertDatabaseHas('taggables', [
+             'account_id' => $account->id,
+-            'contact_id' => $contact->id,
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
+             'tag_id' => $tag1->id,
+         ]);
+-        $this->assertDatabaseHas('contact_tag', [
++        $this->assertDatabaseHas('taggables', [
+             'account_id' => $account->id,
+-            'contact_id' => $contact->id,
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
+             'tag_id' => $tag2->id,
+         ]);
+     }
+@@ -1309,32 +1311,37 @@ END:VCARD', Reader::OPTION_FORGIVING + Reader::OPTION_IGNORE_INVALID_LINES);
+             $tag1->id => ['account_id' => $contact->account_id],
+             $tag2->id => ['account_id' => $contact->account_id],
+         ]);
+-        $this->assertDatabaseHas('contact_tag', [
++        $this->assertDatabaseHas('taggables', [
+             'account_id' => $account->id,
+-            'contact_id' => $contact->id,
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
+             'tag_id' => $tag1->id,
+         ]);
+-        $this->assertDatabaseHas('contact_tag', [
++        $this->assertDatabaseHas('taggables', [
+             'account_id' => $account->id,
+-            'contact_id' => $contact->id,
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
+             'tag_id' => $tag2->id,
+         ]);
+ 
+         $this->invokePrivateMethod($importVCard, 'importCategories', [$contact, $vcard]);
+ 
+-        $this->assertDatabaseMissing('contact_tag', [
++        $this->assertDatabaseMissing('taggables', [
+             'account_id' => $account->id,
+-            'contact_id' => $contact->id,
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
+             'tag_id' => $tag1->id,
+         ]);
+-        $this->assertDatabaseHas('contact_tag', [
++        $this->assertDatabaseHas('taggables', [
+             'account_id' => $account->id,
+-            'contact_id' => $contact->id,
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
+             'tag_id' => $tag2->id,
+         ]);
+-        $this->assertDatabaseHas('contact_tag', [
++        $this->assertDatabaseHas('taggables', [
+             'account_id' => $account->id,
+-            'contact_id' => $contact->id,
++            'taggable_id' => $contact->id,
++            'taggable_type' => Contact::class,
+             'tag_id' => $tag3->id,
+         ]);
+     }

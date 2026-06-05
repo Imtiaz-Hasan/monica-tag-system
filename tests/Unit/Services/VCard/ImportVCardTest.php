@@ -1239,14 +1239,16 @@ END:VCARD', Reader::OPTION_FORGIVING + Reader::OPTION_IGNORE_INVALID_LINES);
         ]);
         $this->invokePrivateMethod($importVCard, 'importCategories', [$contact, $vcard]);
 
-        $this->assertDatabaseHas('contact_tag', [
+        $this->assertDatabaseHas('taggables', [
             'account_id' => $account->id,
-            'contact_id' => $contact->id,
+            'taggable_id' => $contact->id,
+            'taggable_type' => Contact::class,
             'tag_id' => $tag1->id,
         ]);
-        $this->assertDatabaseHas('contact_tag', [
+        $this->assertDatabaseHas('taggables', [
             'account_id' => $account->id,
-            'contact_id' => $contact->id,
+            'taggable_id' => $contact->id,
+            'taggable_type' => Contact::class,
             'tag_id' => $tag2->id,
         ]);
     }
@@ -1309,32 +1311,37 @@ END:VCARD', Reader::OPTION_FORGIVING + Reader::OPTION_IGNORE_INVALID_LINES);
             $tag1->id => ['account_id' => $contact->account_id],
             $tag2->id => ['account_id' => $contact->account_id],
         ]);
-        $this->assertDatabaseHas('contact_tag', [
+        $this->assertDatabaseHas('taggables', [
             'account_id' => $account->id,
-            'contact_id' => $contact->id,
+            'taggable_id' => $contact->id,
+            'taggable_type' => Contact::class,
             'tag_id' => $tag1->id,
         ]);
-        $this->assertDatabaseHas('contact_tag', [
+        $this->assertDatabaseHas('taggables', [
             'account_id' => $account->id,
-            'contact_id' => $contact->id,
+            'taggable_id' => $contact->id,
+            'taggable_type' => Contact::class,
             'tag_id' => $tag2->id,
         ]);
 
         $this->invokePrivateMethod($importVCard, 'importCategories', [$contact, $vcard]);
 
-        $this->assertDatabaseMissing('contact_tag', [
+        $this->assertDatabaseMissing('taggables', [
             'account_id' => $account->id,
-            'contact_id' => $contact->id,
+            'taggable_id' => $contact->id,
+            'taggable_type' => Contact::class,
             'tag_id' => $tag1->id,
         ]);
-        $this->assertDatabaseHas('contact_tag', [
+        $this->assertDatabaseHas('taggables', [
             'account_id' => $account->id,
-            'contact_id' => $contact->id,
+            'taggable_id' => $contact->id,
+            'taggable_type' => Contact::class,
             'tag_id' => $tag2->id,
         ]);
-        $this->assertDatabaseHas('contact_tag', [
+        $this->assertDatabaseHas('taggables', [
             'account_id' => $account->id,
-            'contact_id' => $contact->id,
+            'taggable_id' => $contact->id,
+            'taggable_type' => Contact::class,
             'tag_id' => $tag3->id,
         ]);
     }

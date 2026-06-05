@@ -23,6 +23,8 @@ class Tag extends Model
     protected $fillable = [
         'name',
         'name_slug',
+        'tag_category',
+        'color',
         'account_id',
     ];
 
@@ -36,10 +38,13 @@ class Tag extends Model
 
     /**
      * Get the contacts record associated with the tag.
+     *
+     * Tags are linked to their entities through the polymorphic `taggables`
+     * pivot table, so this is the inverse side of Contact::tags().
      */
     public function contacts()
     {
-        return $this->belongsToMany(Contact::class)->withPivot('account_id')->withTimestamps();
+        return $this->morphedByMany(Contact::class, 'taggable')->withPivot('account_id')->withTimestamps();
     }
 
     /**
@@ -47,20 +52,21 @@ class Tag extends Model
      */
     public static function contactsCount()
     {
-        return DB::table('contact_tag')->selectRaw('COUNT(tag_id) AS contact_count, name, tag_id AS id')
+        return DB::table('taggables')->selectRaw('COUNT(taggables.taggable_id) AS contact_count, tags.name, taggables.tag_id AS id')
                     ->join('tags', function ($join) {
-                        $join->on('tags.id', '=', 'contact_tag.tag_id')
-                           ->on('tags.account_id', '=', 'contact_tag.account_id');
+                        $join->on('tags.id', '=', 'taggables.tag_id')
+                           ->on('tags.account_id', '=', 'taggables.account_id');
                     })
                     ->join('contacts', function ($join) {
-                        $join->on('contacts.id', '=', 'contact_tag.contact_id')
-                           ->on('contacts.account_id', '=', 'contact_tag.account_id');
+                        $join->on('contacts.id', '=', 'taggables.taggable_id')
+                           ->on('contacts.account_id', '=', 'taggables.account_id');
                     })
+                    ->where('taggables.taggable_type', Contact::class)
                     ->where([
                         'tags.account_id' => auth()->user()->account_id,
                         'contacts.address_book_id' => null,
                     ])
-                    ->groupBy('tag_id')
+                    ->groupBy('taggables.tag_id', 'tags.name')
                     ->get()
                     ->sortByCollator('name');
     }

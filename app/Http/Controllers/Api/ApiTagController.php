@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Models\Contact\Tag;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use App\Services\Tag\TagListCache;
 use App\Services\Contact\Tag\CreateTag;
 use App\Services\Contact\Tag\UpdateTag;
 use Illuminate\Database\QueryException;
@@ -27,15 +28,31 @@ class ApiTagController extends ApiController
      */
     public function index(Request $request)
     {
+        $accountId = auth()->user()->account_id;
+
+        $params = [
+            'limit' => $this->getLimitPerPage(),
+            'sort' => $this->sort,
+            'direction' => $this->sortDirection,
+            'page' => (int) $request->input('page', 1),
+        ];
+
         try {
-            $tags = auth()->user()->account->tags()
-                ->orderBy($this->sort, $this->sortDirection)
-                ->paginate($this->getLimitPerPage());
+            // The rendered response (data + usage counts + pagination meta) is
+            // cached in Redis for 10 minutes and invalidated on any tag change.
+            $payload = app(TagListCache::class)->remember($accountId, $params, function () {
+                $tags = auth()->user()->account->tags()
+                    ->withCount('contacts')
+                    ->orderBy($this->sort, $this->sortDirection)
+                    ->paginate($this->getLimitPerPage());
+
+                return TagResource::collection($tags)->response()->getData(true);
+            });
         } catch (QueryException $e) {
             return $this->respondInvalidQuery();
         }
 
-        return TagResource::collection($tags);
+        return response()->json($payload);
     }
 
     /**
@@ -121,6 +138,7 @@ class ApiTagController extends ApiController
             app(DestroyTag::class)->execute([
                 'tag_id' => $id,
                 'account_id' => auth()->user()->account_id,
+                'reassign_to' => $request->input('reassign_to'),
             ]);
         } catch (ModelNotFoundException $e) {
             return $this->respondNotFound();
@@ -145,7 +163,7 @@ class ApiTagController extends ApiController
                 ->real()
                 ->active()
                 ->whereHas('tags', function (Builder $query) use ($tagId) {
-                    $query->where('id', $tagId);
+                    $query->where('tags.id', $tagId);
                 })
                 ->paginate($this->getLimitPerPage());
         } catch (QueryException $e) {

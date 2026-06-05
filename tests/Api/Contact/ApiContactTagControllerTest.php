@@ -54,15 +54,17 @@ class ApiContactTagControllerTest extends ApiTestCase
             'name' => 'very-specific-tag-name-2',
         ]);
 
-        $this->assertDatabaseHas('contact_tag', [
+        $this->assertDatabaseHas('taggables', [
             'account_id' => $user->account_id,
-            'contact_id' => $contact->id,
+            'taggable_id' => $contact->id,
+            'taggable_type' => Contact::class,
             'tag_id' => $tagId1,
         ]);
 
-        $this->assertDatabaseHas('contact_tag', [
+        $this->assertDatabaseHas('taggables', [
             'account_id' => $user->account_id,
-            'contact_id' => $contact->id,
+            'taggable_id' => $contact->id,
+            'taggable_type' => Contact::class,
             'tag_id' => $tagId2,
         ]);
     }
@@ -100,15 +102,17 @@ class ApiContactTagControllerTest extends ApiTestCase
             'name' => 'very-specific-tag-name-2',
         ]);
 
-        $this->assertDatabaseHas('contact_tag', [
+        $this->assertDatabaseHas('taggables', [
             'account_id' => $user->account_id,
-            'contact_id' => $contact->id,
+            'taggable_id' => $contact->id,
+            'taggable_type' => Contact::class,
             'tag_id' => $tagId1,
         ]);
 
-        $this->assertDatabaseHas('contact_tag', [
+        $this->assertDatabaseHas('taggables', [
             'account_id' => $user->account_id,
-            'contact_id' => $contact->id,
+            'taggable_id' => $contact->id,
+            'taggable_type' => Contact::class,
             'tag_id' => $tagId2,
         ]);
     }
@@ -169,13 +173,15 @@ class ApiContactTagControllerTest extends ApiTestCase
             'name' => $tag->name,
         ]);
 
-        $this->assertDatabaseHas('contact_tag', [
-            'contact_id' => $contact->id,
+        $this->assertDatabaseHas('taggables', [
+            'taggable_id' => $contact->id,
+            'taggable_type' => Contact::class,
             'tag_id' => $tag2->id,
             'account_id' => $user->account_id,
         ]);
-        $this->assertDatabaseMissing('contact_tag', [
-            'contact_id' => $contact->id,
+        $this->assertDatabaseMissing('taggables', [
+            'taggable_id' => $contact->id,
+            'taggable_type' => Contact::class,
             'tag_id' => $tag->id,
             'account_id' => $user->account_id,
         ]);
@@ -229,18 +235,21 @@ class ApiContactTagControllerTest extends ApiTestCase
         $response->assertJsonMissing([
             'name' => $tag2->name,
         ]);
-        $this->assertDatabaseMissing('contact_tag', [
-            'contact_id' => $contact->id,
+        $this->assertDatabaseMissing('taggables', [
+            'taggable_id' => $contact->id,
+            'taggable_type' => Contact::class,
             'account_id' => $user->account_id,
             'tag_id' => $tag->id,
         ]);
-        $this->assertDatabaseMissing('contact_tag', [
-            'contact_id' => $contact->id,
+        $this->assertDatabaseMissing('taggables', [
+            'taggable_id' => $contact->id,
+            'taggable_type' => Contact::class,
             'account_id' => $user->account_id,
             'tag_id' => $tag2->id,
         ]);
-        $this->assertDatabaseHas('contact_tag', [
-            'contact_id' => $contact->id,
+        $this->assertDatabaseHas('taggables', [
+            'taggable_id' => $contact->id,
+            'taggable_type' => Contact::class,
             'account_id' => $user->account_id,
             'tag_id' => $tag3->id,
         ]);
@@ -281,9 +290,73 @@ class ApiContactTagControllerTest extends ApiTestCase
             'name' => $tag2->name,
         ]);
 
-        $this->assertDatabaseMissing('contact_tag', [
-            'contact_id' => $contact->id,
+        $this->assertDatabaseMissing('taggables', [
+            'taggable_id' => $contact->id,
+            'taggable_type' => Contact::class,
             'account_id' => $user->account_id,
+        ]);
+    }
+
+    /** @test */
+    public function it_attaches_tags_by_id_through_the_restful_endpoint()
+    {
+        $user = $this->signin();
+
+        $contact = factory(Contact::class)->create([
+            'account_id' => $user->account_id,
+        ]);
+        $tag1 = factory(Tag::class)->create(['account_id' => $user->account_id]);
+        $tag2 = factory(Tag::class)->create(['account_id' => $user->account_id]);
+
+        $response = $this->json('POST', "/api/contacts/{$contact->id}/tags", [
+            'tags' => [$tag1->id, $tag2->id],
+        ]);
+
+        $response->assertStatus(200);
+
+        $this->assertDatabaseHas('taggables', [
+            'account_id' => $user->account_id,
+            'taggable_id' => $contact->id,
+            'taggable_type' => Contact::class,
+            'tag_id' => $tag1->id,
+        ]);
+        $this->assertDatabaseHas('taggables', [
+            'account_id' => $user->account_id,
+            'taggable_id' => $contact->id,
+            'taggable_type' => Contact::class,
+            'tag_id' => $tag2->id,
+        ]);
+    }
+
+    /** @test */
+    public function it_detaches_a_single_tag_by_id_through_the_restful_endpoint()
+    {
+        $user = $this->signin();
+
+        $contact = factory(Contact::class)->create([
+            'account_id' => $user->account_id,
+        ]);
+        $tag1 = factory(Tag::class)->create(['account_id' => $user->account_id]);
+        $tag2 = factory(Tag::class)->create(['account_id' => $user->account_id]);
+
+        $contact->tags()->syncWithoutDetaching([
+            $tag1->id => ['account_id' => $user->account_id],
+            $tag2->id => ['account_id' => $user->account_id],
+        ]);
+
+        $response = $this->json('DELETE', "/api/contacts/{$contact->id}/tags/{$tag1->id}");
+
+        $response->assertStatus(200);
+
+        $this->assertDatabaseMissing('taggables', [
+            'taggable_id' => $contact->id,
+            'taggable_type' => Contact::class,
+            'tag_id' => $tag1->id,
+        ]);
+        $this->assertDatabaseHas('taggables', [
+            'taggable_id' => $contact->id,
+            'taggable_type' => Contact::class,
+            'tag_id' => $tag2->id,
         ]);
     }
 }

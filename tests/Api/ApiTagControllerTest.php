@@ -16,6 +16,9 @@ class ApiTagControllerTest extends ApiTestCase
         'object',
         'name',
         'name_slug',
+        'tag_category',
+        'color',
+        'usage_count',
         'account' => [
             'id',
         ],
@@ -272,7 +275,7 @@ class ApiTagControllerTest extends ApiTestCase
 
         $response->assertStatus(200);
 
-        $this->assertDatabaseMissing('contact_tag', [
+        $this->assertDatabaseMissing('taggables', [
             'account_id' => $user->account_id,
             'tag_id' => $tag->id,
         ]);
@@ -299,14 +302,16 @@ class ApiTagControllerTest extends ApiTestCase
         $response = $this->json('POST', "/api/contacts/{$contact1->id}/setTags", ['tags' => [$tag->name]]);
         $response = $this->json('POST', "/api/contacts/{$contact2->id}/setTags", ['tags' => [$tag->name]]);
 
-        $this->assertDatabaseHas('contact_tag', [
+        $this->assertDatabaseHas('taggables', [
             'account_id' => $user->account_id,
-            'contact_id' => $contact1->id,
+            'taggable_id' => $contact1->id,
+            'taggable_type' => Contact::class,
             'tag_id' => $tag->id,
         ]);
-        $this->assertDatabaseHas('contact_tag', [
+        $this->assertDatabaseHas('taggables', [
             'account_id' => $user->account_id,
-            'contact_id' => $contact2->id,
+            'taggable_id' => $contact2->id,
+            'taggable_type' => Contact::class,
             'tag_id' => $tag->id,
         ]);
 
@@ -314,14 +319,16 @@ class ApiTagControllerTest extends ApiTestCase
 
         $response->assertStatus(200);
 
-        $this->assertDatabaseMissing('contact_tag', [
+        $this->assertDatabaseMissing('taggables', [
             'account_id' => $user->account_id,
-            'contact_id' => $contact1->id,
+            'taggable_id' => $contact1->id,
+            'taggable_type' => Contact::class,
             'tag_id' => $tag->id,
         ]);
-        $this->assertDatabaseMissing('contact_tag', [
+        $this->assertDatabaseMissing('taggables', [
             'account_id' => $user->account_id,
-            'contact_id' => $contact2->id,
+            'taggable_id' => $contact2->id,
+            'taggable_type' => Contact::class,
             'tag_id' => $tag->id,
         ]);
         $this->assertDatabaseMissing('tags', [

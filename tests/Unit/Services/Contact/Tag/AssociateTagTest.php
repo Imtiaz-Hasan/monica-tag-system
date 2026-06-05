@@ -34,9 +34,10 @@ class AssociateTagTest extends TestCase
             'name_slug' => '朋友',
         ]);
 
-        $this->assertDatabaseHas('contact_tag', [
+        $this->assertDatabaseHas('taggables', [
             'account_id' => $contact->account_id,
-            'contact_id' => $contact->id,
+            'taggable_id' => $contact->id,
+            'taggable_type' => Contact::class,
             'tag_id' => $tag->id,
         ]);
 
@@ -65,9 +66,10 @@ class AssociateTagTest extends TestCase
             'name_slug' => 'central-perk',
         ]);
 
-        $this->assertDatabaseHas('contact_tag', [
+        $this->assertDatabaseHas('taggables', [
             'account_id' => $contact->account_id,
-            'contact_id' => $contact->id,
+            'taggable_id' => $contact->id,
+            'taggable_type' => Contact::class,
             'tag_id' => $tag->id,
         ]);
 
@@ -91,9 +93,10 @@ class AssociateTagTest extends TestCase
             'name_slug' => $tag->name_slug,
         ]);
 
-        $this->assertDatabaseMissing('contact_tag', [
+        $this->assertDatabaseMissing('taggables', [
             'account_id' => $contact->account_id,
-            'contact_id' => $contact->id,
+            'taggable_id' => $contact->id,
+            'taggable_type' => Contact::class,
             'tag_id' => $tag->id,
         ]);
 
@@ -111,9 +114,10 @@ class AssociateTagTest extends TestCase
             'name_slug' => 'central-perk',
         ]);
 
-        $this->assertDatabaseHas('contact_tag', [
+        $this->assertDatabaseHas('taggables', [
             'account_id' => $contact->account_id,
-            'contact_id' => $contact->id,
+            'taggable_id' => $contact->id,
+            'taggable_type' => Contact::class,
             'tag_id' => $tag->id,
         ]);
 

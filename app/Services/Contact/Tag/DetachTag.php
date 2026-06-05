@@ -5,6 +5,7 @@ namespace App\Services\Contact\Tag;
 use App\Models\Contact\Tag;
 use App\Services\BaseService;
 use App\Models\Contact\Contact;
+use App\Services\Tag\TagListCache;
 
 class DetachTag extends BaseService
 {
@@ -41,5 +42,7 @@ class DetachTag extends BaseService
             ->findOrFail($data['tag_id']);
 
         $contact->tags()->detach($data['tag_id']);
+
+        app(TagListCache::class)->forget($data['account_id']);
     }
 }

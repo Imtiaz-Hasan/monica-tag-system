@@ -44,6 +44,8 @@ class ApiContactController extends ApiController
      */
     public function index(Request $request)
     {
+        $tagIds = $this->getRequestedTagIds($request);
+
         if ($request->input('query')) {
             $needle = rawurldecode($request->input('query'));
 
@@ -54,6 +56,9 @@ class ApiContactController extends ApiController
                     $this->sortDirection
                 )
                     ->real()
+                    ->when(! empty($tagIds), function ($query) use ($tagIds) {
+                        return $query->taggedWithAll($tagIds);
+                    })
                     ->paginate($this->getLimitPerPage());
             } catch (QueryException $e) {
                 return $this->respondInvalidQuery();
@@ -70,6 +75,9 @@ class ApiContactController extends ApiController
             $contacts = auth()->user()->account->contacts()
                             ->real()
                             ->active()
+                            ->when(! empty($tagIds), function ($query) use ($tagIds) {
+                                return $query->taggedWithAll($tagIds);
+                            })
                             ->orderBy($this->sort, $this->sortDirection)
                             ->paginate($this->getLimitPerPage());
         } catch (QueryException $e) {
@@ -77,6 +85,34 @@ class ApiContactController extends ApiController
         }
 
         return ContactResource::collection($contacts);
+    }
+
+    /**
+     * Extract the list of tag ids the contacts should be filtered by, from the
+     * `tags[]` query parameter (e.g. ?tags[]=1&tags[]=2). Only integer ids are
+     * kept; AND logic is applied through Contact::scopeTaggedWithAll().
+     *
+     * @param  Request  $request
+     * @return array
+     */
+    private function getRequestedTagIds(Request $request): array
+    {
+        $tags = $request->input('tags', []);
+
+        if (! is_array($tags)) {
+            $tags = [$tags];
+        }
+
+        return collect($tags)
+            ->filter(function ($id) {
+                return is_numeric($id);
+            })
+            ->map(function ($id) {
+                return (int) $id;
+            })
+            ->unique()
+            ->values()
+            ->all();
     }
 
     /**
