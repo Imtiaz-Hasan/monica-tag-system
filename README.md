@@ -1,4 +1,4 @@
-# Monica — Tag System with Filtering & Analytics
+# Monica - Tag System with Filtering & Analytics
 
 Envobyte backend assignment. This branch (`envobyte-assignment`) extends Monica's
 tag feature end‑to‑end: a polymorphic pivot, richer tag metadata, a full
@@ -20,8 +20,8 @@ git diff v3.7.0..envobyte-assignment        # or see CHANGES.patch in the repo r
 
 `monicahq/monica`'s `main` / `4.x` branches are a ground‑up rewrite (domain‑driven
 design, the feature is called **Labels**, and there is no full public REST API).
-The assignment's vocabulary — a `tags` table, a `contact_tag`/`taggables` pivot,
-`/api/tags` REST endpoints, and a *"consistent JSON envelope"* — matches the
+The assignment's vocabulary - a `tags` table, a `contact_tag`/`taggables` pivot,
+`/api/tags` REST endpoints, and a *"consistent JSON envelope"* - matches the
 **classic Monica**, whose last release is **v3.7.0** (Laravel 8, PHP 8.0/8.1,
 Passport, Predis). That is the version this work builds on.
 
@@ -31,9 +31,9 @@ Classic Monica already ships a tag API (`ApiTagController`, `ApiContactTagContro
 `CreateTag/UpdateTag/DestroyTag/AssociateTag/DetachTag` services, `TagResource`),
 a `tags` table and a **non‑polymorphic** `contact_tag` pivot, plus a
 `Contact::scopeTags()` filter. So this is an **extension**, not a greenfield build.
-The gaps the assignment asks for — polymorphic pivot, usage counts, category/color,
+The gaps the assignment asks for - polymorphic pivot, usage counts, category/color,
 RESTful attach/detach by id, delete‑with‑reassign, single‑SQL AND filtering, and
-Redis caching with invalidation — are what I added.
+Redis caching with invalidation - are what I added.
 
 ---
 
@@ -49,10 +49,10 @@ Three new migrations (`database/migrations/2026_06_05_0000{01,02,03}_*`):
 
 **Indexes** on `taggables` are chosen for the three stated query patterns:
 
-- `UNIQUE (tag_id, taggable_id, taggable_type)` — a tag attaches to an entity at most once.
-- `INDEX (taggable_id, taggable_type)` — *"all tags for a contact"* + morph resolution.
-- `INDEX (tag_id)` — *"all contacts for a tag"* + *"count tag usage"*.
-- `INDEX (account_id)` — tenant scoping.
+- `UNIQUE (tag_id, taggable_id, taggable_type)` - a tag attaches to an entity at most once.
+- `INDEX (taggable_id, taggable_type)` - *"all tags for a contact"* + morph resolution.
+- `INDEX (tag_id)` - *"all contacts for a tag"* + *"count tag usage"*.
+- `INDEX (account_id)` - tenant scoping.
 - FKs `tag_id → tags`, `account_id → accounts` (both `ON DELETE CASCADE`).
 
 **Models** ([`app/Models/Contact/Contact.php`](app/Models/Contact/Contact.php),
@@ -63,7 +63,7 @@ Three new migrations (`database/migrations/2026_06_05_0000{01,02,03}_*`):
 - New filter scope `Contact::scopeTaggedWithAll(array $tagIds)` (see §3).
 
 The polymorphic table means **activities (or any model) can be tagged later**
-just by adding a relationship — no new pivot table.
+just by adding a relationship - no new pivot table.
 
 ## 2. API endpoints
 
@@ -77,8 +77,8 @@ paginated lists → `{ "data": […], "links": …, "meta": … }`, errors →
 | POST | `/api/tags` | Now accepts optional `category` and `color`. |
 | PUT | `/api/tags/{id}` | Now accepts optional `category` and `color`. |
 | DELETE | `/api/tags/{id}` | Optional `?reassign_to={tagId}` moves associations before deleting. |
-| POST | `/api/contacts/{id}/tags` | **New** — attach an array of **tag ids**. |
-| DELETE | `/api/contacts/{id}/tags/{tagId}` | **New** — detach a single tag by id. |
+| POST | `/api/contacts/{id}/tags` | **New** - attach an array of **tag ids**. |
+| DELETE | `/api/contacts/{id}/tags/{tagId}` | **New** - detach a single tag by id. |
 | GET | `/api/contacts?tags[]=1&tags[]=2` | **AND** filter (§3). |
 
 The original name‑based routes (`setTags` / `unsetTags` / `unsetTag`) are kept for
@@ -87,8 +87,8 @@ backward compatibility. `TagResource` now emits `tag_category`, `color`, and
 
 ## 3. Contact tag filtering (AND logic, single SQL statement)
 
-`Contact::scopeTaggedWithAll()` expresses the AND match as **one** SQL statement —
-no application‑side looping over tags — and composes with the existing
+`Contact::scopeTaggedWithAll()` expresses the AND match as **one** SQL statement -
+no application‑side looping over tags - and composes with the existing
 `account`/`real`/`active` scopes, sorting and pagination:
 
 ```sql
@@ -152,13 +152,13 @@ tests/Unit/Services/Account/Settings/*Export* ..... 8 passed
 ```
 
 > **Unrelated pre‑existing failures in this environment** (not touched by this
-> work — all have stack traces entirely in framework/vendor code, none in the tag
+> work - all have stack traces entirely in framework/vendor code, none in the tag
 > paths):
-> - `tests/Feature/ContactTest.php` (Blade page renders) — front‑end assets aren't
+> - `tests/Feature/ContactTest.php` (Blade page renders) - front‑end assets aren't
 >   compiled (`public/mix-manifest.json` absent → `mix()` throws). Tests with no
 >   tag involvement (edit work, food preferences, add contact) fail identically.
 >   Run `npm ci && npm run production` to build assets.
-> - `tests/Api/DAV/*` (CalDAV/CardDAV) and `ApiAuthenticateTest` — `sabre/dav`
+> - `tests/Api/DAV/*` (CalDAV/CardDAV) and `ApiAuthenticateTest` - `sabre/dav`
 >   ETag/precondition and OAuth‑flow behaviour on this PHP/vendor combination.
 >
 > The tag/contact API, service, model and import/export tests above are all green.
@@ -171,10 +171,10 @@ tests/Unit/Services/Account/Settings/*Export* ..... 8 passed
   `taggables` and **kept `contact_tag` in place as a non‑destructive backup**
   (it's no longer written to). Trade‑off: the backup goes stale after the cutover,
   but the migration stays fully reversible and nothing is dropped.
-- **Sub‑query AND filter** over a `GROUP BY/HAVING` on the main query — keeps
+- **Sub‑query AND filter** over a `GROUP BY/HAVING` on the main query - keeps
   pagination/ordering clean at the cost of one nested scan (well‑indexed via `tag_id`).
 - **Cache‑tag flush** (invalidate the whole account listing) over per‑key
-  surgical invalidation — far simpler and correct; the listing is cheap to rebuild.
+  surgical invalidation - far simpler and correct; the listing is cheap to rebuild.
 - **predis** instead of the `phpredis` extension, to keep setup extension‑free.
 - **Color** stored as a 7‑char hex string and validated with `^#?[0-9a-fA-F]{6}$`
   (normalized to a leading `#`). **Category** is a free‑text `tag_category` column.
