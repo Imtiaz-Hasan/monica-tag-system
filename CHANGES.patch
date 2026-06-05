@@ -1,5 +1,5 @@
 diff --git a/README.md b/README.md
-index bb99b90..43bbbbb 100644
+index bb99b90..91b7729 100644
 --- a/README.md
 +++ b/README.md
 @@ -1,312 +1,225 @@
@@ -17,7 +17,7 @@ index bb99b90..43bbbbb 100644
 -![Lines of code](https://img.shields.io/tokei/lines/github/monicahq/monica)
 -[![Code coverage](https://img.shields.io/sonar/coverage/monica?server=https%3A%2F%2Fsonarcloud.io&style=flat-square&label=Coverage%20Status)](https://sonarcloud.io/project/activity?custom_metrics=coverage&amp;graph=custom&amp;id=monica)
 -[![License](https://img.shields.io/github/license/monicahq/monica)](https://github.com/monicahq/monica/blob/main/LICENSE.md)
-+# Monica — Tag System with Filtering & Analytics
++# Monica - Tag System with Filtering & Analytics
  
 +Envobyte backend assignment. This branch (`envobyte-assignment`) extends Monica's
 +tag feature end‑to‑end: a polymorphic pivot, richer tag metadata, a full
@@ -66,8 +66,8 @@ index bb99b90..43bbbbb 100644
 +
 +`monicahq/monica`'s `main` / `4.x` branches are a ground‑up rewrite (domain‑driven
 +design, the feature is called **Labels**, and there is no full public REST API).
-+The assignment's vocabulary — a `tags` table, a `contact_tag`/`taggables` pivot,
-+`/api/tags` REST endpoints, and a *"consistent JSON envelope"* — matches the
++The assignment's vocabulary - a `tags` table, a `contact_tag`/`taggables` pivot,
++`/api/tags` REST endpoints, and a *"consistent JSON envelope"* - matches the
 +**classic Monica**, whose last release is **v3.7.0** (Laravel 8, PHP 8.0/8.1,
 +Passport, Predis). That is the version this work builds on.
  
@@ -78,9 +78,9 @@ index bb99b90..43bbbbb 100644
 +`CreateTag/UpdateTag/DestroyTag/AssociateTag/DetachTag` services, `TagResource`),
 +a `tags` table and a **non‑polymorphic** `contact_tag` pivot, plus a
 +`Contact::scopeTags()` filter. So this is an **extension**, not a greenfield build.
-+The gaps the assignment asks for — polymorphic pivot, usage counts, category/color,
++The gaps the assignment asks for - polymorphic pivot, usage counts, category/color,
 +RESTful attach/detach by id, delete‑with‑reassign, single‑SQL AND filtering, and
-+Redis caching with invalidation — are what I added.
++Redis caching with invalidation - are what I added.
 +
 +---
 +
@@ -359,10 +359,10 @@ index bb99b90..43bbbbb 100644
 +
 +**Indexes** on `taggables` are chosen for the three stated query patterns:
 +
-+- `UNIQUE (tag_id, taggable_id, taggable_type)` — a tag attaches to an entity at most once.
-+- `INDEX (taggable_id, taggable_type)` — *"all tags for a contact"* + morph resolution.
-+- `INDEX (tag_id)` — *"all contacts for a tag"* + *"count tag usage"*.
-+- `INDEX (account_id)` — tenant scoping.
++- `UNIQUE (tag_id, taggable_id, taggable_type)` - a tag attaches to an entity at most once.
++- `INDEX (taggable_id, taggable_type)` - *"all tags for a contact"* + morph resolution.
++- `INDEX (tag_id)` - *"all contacts for a tag"* + *"count tag usage"*.
++- `INDEX (account_id)` - tenant scoping.
 +- FKs `tag_id → tags`, `account_id → accounts` (both `ON DELETE CASCADE`).
 +
 +**Models** ([`app/Models/Contact/Contact.php`](app/Models/Contact/Contact.php),
@@ -373,7 +373,7 @@ index bb99b90..43bbbbb 100644
 +- New filter scope `Contact::scopeTaggedWithAll(array $tagIds)` (see §3).
 +
 +The polymorphic table means **activities (or any model) can be tagged later**
-+just by adding a relationship — no new pivot table.
++just by adding a relationship - no new pivot table.
 +
 +## 2. API endpoints
 +
@@ -387,8 +387,8 @@ index bb99b90..43bbbbb 100644
 +| POST | `/api/tags` | Now accepts optional `category` and `color`. |
 +| PUT | `/api/tags/{id}` | Now accepts optional `category` and `color`. |
 +| DELETE | `/api/tags/{id}` | Optional `?reassign_to={tagId}` moves associations before deleting. |
-+| POST | `/api/contacts/{id}/tags` | **New** — attach an array of **tag ids**. |
-+| DELETE | `/api/contacts/{id}/tags/{tagId}` | **New** — detach a single tag by id. |
++| POST | `/api/contacts/{id}/tags` | **New** - attach an array of **tag ids**. |
++| DELETE | `/api/contacts/{id}/tags/{tagId}` | **New** - detach a single tag by id. |
 +| GET | `/api/contacts?tags[]=1&tags[]=2` | **AND** filter (§3). |
 +
 +The original name‑based routes (`setTags` / `unsetTags` / `unsetTag`) are kept for
@@ -397,8 +397,8 @@ index bb99b90..43bbbbb 100644
 +
 +## 3. Contact tag filtering (AND logic, single SQL statement)
 +
-+`Contact::scopeTaggedWithAll()` expresses the AND match as **one** SQL statement —
-+no application‑side looping over tags — and composes with the existing
++`Contact::scopeTaggedWithAll()` expresses the AND match as **one** SQL statement -
++no application‑side looping over tags - and composes with the existing
 +`account`/`real`/`active` scopes, sorting and pagination:
 +
 +```sql
@@ -462,13 +462,13 @@ index bb99b90..43bbbbb 100644
 +```
 +
 +> **Unrelated pre‑existing failures in this environment** (not touched by this
-+> work — all have stack traces entirely in framework/vendor code, none in the tag
++> work - all have stack traces entirely in framework/vendor code, none in the tag
 +> paths):
-+> - `tests/Feature/ContactTest.php` (Blade page renders) — front‑end assets aren't
++> - `tests/Feature/ContactTest.php` (Blade page renders) - front‑end assets aren't
 +>   compiled (`public/mix-manifest.json` absent → `mix()` throws). Tests with no
 +>   tag involvement (edit work, food preferences, add contact) fail identically.
 +>   Run `npm ci && npm run production` to build assets.
-+> - `tests/Api/DAV/*` (CalDAV/CardDAV) and `ApiAuthenticateTest` — `sabre/dav`
++> - `tests/Api/DAV/*` (CalDAV/CardDAV) and `ApiAuthenticateTest` - `sabre/dav`
 +>   ETag/precondition and OAuth‑flow behaviour on this PHP/vendor combination.
 +>
 +> The tag/contact API, service, model and import/export tests above are all green.
@@ -481,10 +481,10 @@ index bb99b90..43bbbbb 100644
 +  `taggables` and **kept `contact_tag` in place as a non‑destructive backup**
 +  (it's no longer written to). Trade‑off: the backup goes stale after the cutover,
 +  but the migration stays fully reversible and nothing is dropped.
-+- **Sub‑query AND filter** over a `GROUP BY/HAVING` on the main query — keeps
++- **Sub‑query AND filter** over a `GROUP BY/HAVING` on the main query - keeps
 +  pagination/ordering clean at the cost of one nested scan (well‑indexed via `tag_id`).
 +- **Cache‑tag flush** (invalidate the whole account listing) over per‑key
-+  surgical invalidation — far simpler and correct; the listing is cheap to rebuild.
++  surgical invalidation - far simpler and correct; the listing is cheap to rebuild.
 +- **predis** instead of the `phpredis` extension, to keep setup extension‑free.
 +- **Color** stored as a 7‑char hex string and validated with `^#?[0-9a-fA-F]{6}$`
 +  (normalized to a leading `#`). **Category** is a free‑text `tag_category` column.
@@ -534,10 +534,10 @@ index bb99b90..43bbbbb 100644
 +M  tests/...                               (existing tag tests migrated to taggables)
 +```
 diff --git a/app/Http/Controllers/Api/ApiContactController.php b/app/Http/Controllers/Api/ApiContactController.php
-index 83325e1..fd5b365 100644
+index 83325e1..ad51e8c 100644
 --- a/app/Http/Controllers/Api/ApiContactController.php
 +++ b/app/Http/Controllers/Api/ApiContactController.php
-@@ -44,6 +44,8 @@ class ApiContactController extends ApiController
+@@ -44,16 +44,21 @@ class ApiContactController extends ApiController
       */
      public function index(Request $request)
      {
@@ -546,7 +546,11 @@ index 83325e1..fd5b365 100644
          if ($request->input('query')) {
              $needle = rawurldecode($request->input('query'));
  
-@@ -54,6 +56,9 @@ class ApiContactController extends ApiController
+             try {
+                 $contacts = SearchHelper::searchContacts(
+                     $needle,
+-                    $this->sort,
++                    $this->sortColumn(),
                      $this->sortDirection
                  )
                      ->real()
@@ -556,20 +560,60 @@ index 83325e1..fd5b365 100644
                      ->paginate($this->getLimitPerPage());
              } catch (QueryException $e) {
                  return $this->respondInvalidQuery();
-@@ -70,6 +75,9 @@ class ApiContactController extends ApiController
+@@ -70,7 +75,17 @@ class ApiContactController extends ApiController
              $contacts = auth()->user()->account->contacts()
                              ->real()
                              ->active()
+-                            ->orderBy($this->sort, $this->sortDirection)
 +                            ->when(! empty($tagIds), function ($query) use ($tagIds) {
 +                                return $query->taggedWithAll($tagIds);
 +                            })
-                             ->orderBy($this->sort, $this->sortDirection)
++                            ->when($this->sort === 'name', function ($query) {
++                                // Contacts have no single "name" column; order by
++                                // last then first name.
++                                return $query->orderBy('last_name', $this->sortDirection)
++                                             ->orderBy('first_name', $this->sortDirection);
++                            }, function ($query) {
++                                return $query->orderBy($this->sort, $this->sortDirection);
++                            })
                              ->paginate($this->getLimitPerPage());
          } catch (QueryException $e) {
-@@ -79,6 +87,34 @@ class ApiContactController extends ApiController
+             return $this->respondInvalidQuery();
+@@ -79,6 +94,65 @@ class ApiContactController extends ApiController
          return ContactResource::collection($contacts);
      }
  
++    /**
++     * Accept `name` / `-name` as a sort criteria for contacts in addition to the
++     * timestamp criteria allowed globally (the documented example uses
++     * `?tags[]=1&tags[]=2&sort=name`). Scoped to this controller so other API
++     * resources keep their original sort whitelist.
++     *
++     * @param  string  $criteria
++     * @return self
++     */
++    public function setSortCriteria($criteria)
++    {
++        if (in_array($criteria, ['name', '-name'], true)) {
++            $this->setSQLOrderByQuery($criteria);
++
++            return $this;
++        }
++
++        return parent::setSortCriteria($criteria);
++    }
++
++    /**
++     * Resolve the sort criteria to a concrete, orderable column. "name" maps to
++     * the contact's last name (first name is used as a tie-breaker elsewhere).
++     *
++     * @return string
++     */
++    private function sortColumn(): string
++    {
++        return $this->sort === 'name' ? 'last_name' : $this->sort;
++    }
++
 +    /**
 +     * Extract the list of tag ids the contacts should be filtered by, from the
 +     * `tags[]` query parameter (e.g. ?tags[]=1&tags[]=2). Only integer ids are
@@ -1700,10 +1744,10 @@ index 75287df..2cce048 100644
  }
 diff --git a/tests/Api/Tag/TagSystemTest.php b/tests/Api/Tag/TagSystemTest.php
 new file mode 100644
-index 0000000..7a2da7b
+index 0000000..5bcd2b7
 --- /dev/null
 +++ b/tests/Api/Tag/TagSystemTest.php
-@@ -0,0 +1,234 @@
+@@ -0,0 +1,269 @@
 +<?php
 +
 +namespace Tests\Api\Tag;
@@ -1836,6 +1880,41 @@ index 0000000..7a2da7b
 +            'last_page' => 2,
 +        ]);
 +        $this->assertCount(2, $response->json('data'));
++    }
++
++    /** @test */
++    public function it_still_supports_existing_filters_like_sort_when_filtering_by_tags()
++    {
++        $user = $this->signin();
++
++        $tag = factory(Tag::class)->create(['account_id' => $user->account_id]);
++
++        $zoe = factory(Contact::class)->create([
++            'account_id' => $user->account_id,
++            'first_name' => 'Zoe',
++            'last_name' => 'Zebra',
++        ]);
++        $amy = factory(Contact::class)->create([
++            'account_id' => $user->account_id,
++            'first_name' => 'Amy',
++            'last_name' => 'Apple',
++        ]);
++
++        foreach ([$zoe, $amy] as $contact) {
++            $contact->tags()->syncWithoutDetaching([
++                $tag->id => ['account_id' => $user->account_id],
++            ]);
++        }
++
++        // ?tags[]=..&sort=name must work (not return a 400) and order by name.
++        $response = $this->json('GET', '/api/contacts?tags[]='.$tag->id.'&sort=name');
++
++        $response->assertStatus(200);
++
++        $ids = collect($response->json('data'))->pluck('id')->all();
++
++        // last_name asc => Apple (Amy) before Zebra (Zoe)
++        $this->assertEquals([$amy->id, $zoe->id], $ids);
 +    }
 +
 +    /** @test */

@@ -133,6 +133,41 @@ class TagSystemTest extends ApiTestCase
     }
 
     /** @test */
+    public function it_still_supports_existing_filters_like_sort_when_filtering_by_tags()
+    {
+        $user = $this->signin();
+
+        $tag = factory(Tag::class)->create(['account_id' => $user->account_id]);
+
+        $zoe = factory(Contact::class)->create([
+            'account_id' => $user->account_id,
+            'first_name' => 'Zoe',
+            'last_name' => 'Zebra',
+        ]);
+        $amy = factory(Contact::class)->create([
+            'account_id' => $user->account_id,
+            'first_name' => 'Amy',
+            'last_name' => 'Apple',
+        ]);
+
+        foreach ([$zoe, $amy] as $contact) {
+            $contact->tags()->syncWithoutDetaching([
+                $tag->id => ['account_id' => $user->account_id],
+            ]);
+        }
+
+        // ?tags[]=..&sort=name must work (not return a 400) and order by name.
+        $response = $this->json('GET', '/api/contacts?tags[]='.$tag->id.'&sort=name');
+
+        $response->assertStatus(200);
+
+        $ids = collect($response->json('data'))->pluck('id')->all();
+
+        // last_name asc => Apple (Amy) before Zebra (Zoe)
+        $this->assertEquals([$amy->id, $zoe->id], $ids);
+    }
+
+    /** @test */
     public function deleting_a_tag_detaches_it_from_all_contacts()
     {
         $user = $this->signin();

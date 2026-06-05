@@ -52,7 +52,7 @@ class ApiContactController extends ApiController
             try {
                 $contacts = SearchHelper::searchContacts(
                     $needle,
-                    $this->sort,
+                    $this->sortColumn(),
                     $this->sortDirection
                 )
                     ->real()
@@ -78,13 +78,51 @@ class ApiContactController extends ApiController
                             ->when(! empty($tagIds), function ($query) use ($tagIds) {
                                 return $query->taggedWithAll($tagIds);
                             })
-                            ->orderBy($this->sort, $this->sortDirection)
+                            ->when($this->sort === 'name', function ($query) {
+                                // Contacts have no single "name" column; order by
+                                // last then first name.
+                                return $query->orderBy('last_name', $this->sortDirection)
+                                             ->orderBy('first_name', $this->sortDirection);
+                            }, function ($query) {
+                                return $query->orderBy($this->sort, $this->sortDirection);
+                            })
                             ->paginate($this->getLimitPerPage());
         } catch (QueryException $e) {
             return $this->respondInvalidQuery();
         }
 
         return ContactResource::collection($contacts);
+    }
+
+    /**
+     * Accept `name` / `-name` as a sort criteria for contacts in addition to the
+     * timestamp criteria allowed globally (the documented example uses
+     * `?tags[]=1&tags[]=2&sort=name`). Scoped to this controller so other API
+     * resources keep their original sort whitelist.
+     *
+     * @param  string  $criteria
+     * @return self
+     */
+    public function setSortCriteria($criteria)
+    {
+        if (in_array($criteria, ['name', '-name'], true)) {
+            $this->setSQLOrderByQuery($criteria);
+
+            return $this;
+        }
+
+        return parent::setSortCriteria($criteria);
+    }
+
+    /**
+     * Resolve the sort criteria to a concrete, orderable column. "name" maps to
+     * the contact's last name (first name is used as a tie-breaker elsewhere).
+     *
+     * @return string
+     */
+    private function sortColumn(): string
+    {
+        return $this->sort === 'name' ? 'last_name' : $this->sort;
     }
 
     /**
